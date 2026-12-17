@@ -728,8 +728,15 @@
 
     // 6. Problem Bank Management (Create / Edit / Delete)
     async function loadProblems() {
-      const { data } = await sb.from('problems').select('*').order('id', { ascending: true });
-      allProblems = data || [];
+      let data = [];
+      if (userProfile && userProfile.role === 'teacher') {
+        const res = await sb.from('problems').select('*').order('id', { ascending: true });
+        data = res.data || [];
+      } else {
+        const res = await sb.rpc('get_public_problems');
+        data = res.data || [];
+      }
+      allProblems = data;
       applyProblemFilter();
       renderManageProblemsTable();
     }
@@ -1019,7 +1026,7 @@
       document.getElementById('teacher-sql-fields').classList.toggle('hidden', lang !== 'sql');
     }
 
-    // 7. Evaluation Engine (Python 3 & SQL-92 with Time Limit Check)
+    // 7. Evaluation Engine (Python 3 & SQL-92 with Server-Side Grading)
     async function submitCode() {
       if (!currentProblem) return;
       const code = document.getElementById('code-editor').value;
@@ -1031,40 +1038,78 @@
       const startTime = performance.now();
       let status = 'Wrong Answer';
       let detail = '';
+      let execTime = 0;
 
-      try {
-        if (currentProblem.language === 'python') {
-          const res = await runPythonJudge(code, currentProblem.test_cases || []);
-          status = res.status;
-          detail = res.detail;
-        } else {
-          const res = runSql92Judge(code, currentProblem);
-          status = res.status;
-          detail = res.detail;
+      const isTeacherLocal = userProfile && userProfile.role === 'teacher' && currentProblem.solution_sql !== undefined;
+
+      if (isTeacherLocal) {
+        try {
+          if (currentProblem.language === 'python') {
+            const res = await runPythonJudge(code, currentProblem.test_cases || []);
+            status = res.status;
+            detail = res.detail;
+          } else {
+            const res = runSql92Judge(code, currentProblem);
+            status = res.status;
+            detail = res.detail;
+          }
+        } catch (err) {
+          status = 'Runtime Error';
+          detail = err.message;
         }
-      } catch (err) {
-        status = 'Runtime Error';
-        detail = err.message;
+        execTime = Math.round(performance.now() - startTime);
+
+        if (execTime > timeLimit && status === 'Accepted') {
+          status = 'Time Limit Exceeded';
+          detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms). Please optimize your algorithm.`;
+        } else if (execTime > timeLimit && status !== 'Runtime Error') {
+          status = 'Time Limit Exceeded';
+          detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms).\n\n${detail}`;
+        }
+
+        await sb.from('submissions').insert({
+          user_email: currentUser.email,
+          problem_id: currentProblem.id,
+          code: code,
+          status: status,
+          detail_message: detail,
+          exec_time_ms: execTime
+        });
+      } else {
+        // Student secure path: execute locally, grade on Supabase server via RPC
+        let actualOutputs = null;
+        let actualSqlRows = null;
+        let runtimeErr = null;
+
+        try {
+          if (currentProblem.language === 'python') {
+            actualOutputs = await runPythonOutputsOnly(code, currentProblem.public_inputs || []);
+          } else {
+            actualSqlRows = runSqlOutputsOnly(code, currentProblem);
+          }
+        } catch (err) {
+          runtimeErr = err.message;
+        }
+        execTime = Math.round(performance.now() - startTime);
+
+        const { data: rpcRes, error: rpcErr } = await sb.rpc('grade_and_submit', {
+          p_problem_id: currentProblem.id,
+          p_code: code,
+          p_exec_time_ms: execTime,
+          p_actual_outputs: actualOutputs,
+          p_expected_sql_rows: null,
+          p_actual_sql_rows: actualSqlRows,
+          p_runtime_error: runtimeErr
+        });
+
+        if (rpcErr || !rpcRes) {
+          status = 'Runtime Error';
+          detail = 'Server grading error: ' + (rpcErr?.message || 'Unknown error');
+        } else {
+          status = rpcRes.status;
+          detail = rpcRes.detail;
+        }
       }
-
-      const execTime = Math.round(performance.now() - startTime);
-
-      if (execTime > timeLimit && status === 'Accepted') {
-        status = 'Time Limit Exceeded';
-        detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms). Please optimize your algorithm.`;
-      } else if (execTime > timeLimit && status !== 'Runtime Error') {
-        status = 'Time Limit Exceeded';
-        detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms).\n\n${detail}`;
-      }
-
-      await sb.from('submissions').insert({
-        user_email: currentUser.email,
-        problem_id: currentProblem.id,
-        code: code,
-        status: status,
-        detail_message: detail,
-        exec_time_ms: execTime
-      });
 
       switchBottomTab('result');
       let color = 'text-rose-500';
@@ -1086,6 +1131,51 @@
       await loadMyHistory();
       btn.disabled = false;
       btn.textContent = 'Run & Submit';
+    }
+
+
+    async function runPythonOutputsOnly(code, publicInputs) {
+      const outputs = [];
+      for (let i = 0; i < publicInputs.length; i++) {
+        const tc = publicInputs[i];
+        pyodide.globals.set('__test_in', tc.input || '');
+        pyodide.globals.set('__user_code', code);
+        const wrapper = `
+import sys, io, builtins
+sys.stdin = io.StringIO(__test_in)
+__out = io.StringIO()
+sys.stdout = __out
+
+def __silent_input(prompt=''):
+    return sys.stdin.readline().rstrip('\n')
+
+builtins.input = __silent_input
+exec(__user_code, {})
+__out.getvalue()
+        `;
+        const output = (await pyodide.runPythonAsync(wrapper)).trim();
+        outputs.push(output);
+      }
+      return outputs;
+    }
+
+    function runSqlOutputsOnly(userSql, prob) {
+      if (/"[^"]*"/.test(userSql)) {
+        document.getElementById('lint-warning').textContent = 'SQL-92 Notice: Use single quotes (\' \') for string literals instead of double quotes (" ").';
+      } else {
+        document.getElementById('lint-warning').textContent = '';
+      }
+      const dbUser = new SQL.Database();
+      try {
+        dbUser.run(prob.setup_sql);
+        const userRes = dbUser.exec(userSql);
+        if (userRes.length === 0) return [];
+        let rows = userRes[0].values;
+        if (!prob.strict_order) rows = [...rows].sort();
+        return rows;
+      } finally {
+        dbUser.close();
+      }
     }
 
     async function runPythonJudge(code, testCases) {
