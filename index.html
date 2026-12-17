@@ -357,16 +357,37 @@
         </button>
       </div>
 
-      <!-- Existing Problems List (Quick Edit / Delete) -->
-      <div class="theme-surface border rounded-xl p-6">
-        <div class="flex items-center justify-between mb-3">
+      <!-- Existing Problems List (Quick Edit / Bulk Assign Groups / Delete) -->
+      <div class="theme-surface border rounded-xl p-6 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-3">
           <h3 class="text-lg font-bold theme-text-primary">Existing Problems</h3>
           <button onclick="loadProblems()" class="px-3 py-1 text-xs theme-input border rounded hover:opacity-80 transition">Refresh</button>
         </div>
+
+        <!-- Bulk Update Groups Toolbar -->
+        <div id="bulk-prob-toolbar" class="hidden theme-input border rounded-lg p-3 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span id="bulk-prob-count" class="text-xs font-semibold theme-accent">0 problem(s) selected</span>
+            <button type="button" onclick="clearProbSelection()" class="text-[11px] theme-text-muted hover:underline">Clear Selection</button>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <input id="bulk-prob-groups" type="text" placeholder="e.g. ALL or 2629ICT, 4A" value="ALL"
+              class="flex-1 min-w-[200px] theme-surface border rounded px-3 py-1.5 text-xs focus:outline-none" />
+            <button type="button" onclick="bulkUpdateProblemGroups()"
+              class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-1.5 rounded transition">
+              Apply Groups to Selected
+            </button>
+          </div>
+          <div id="bulk-prob-class-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="theme-text-muted border-b theme-border theme-input">
               <tr>
+                <th class="p-2.5 w-8">
+                  <input type="checkbox" id="select-all-probs" onchange="toggleSelectAllProbs(this.checked)" />
+                </th>
                 <th class="p-2.5">ID</th>
                 <th class="p-2.5">Title</th>
                 <th class="p-2.5">Language</th>
@@ -675,6 +696,7 @@
     let allClasses = [];
     let selectedSubIds = new Set();
     let selectedUserEmails = new Set();
+    let selectedProbIds = new Set();
     let pyodide = null;
     let SQL = null;
     let modalCodeCache = '';
@@ -783,12 +805,35 @@
     }
 
     function renderProblemClassChips() {
-      const container = document.getElementById('prob-class-chips');
-      if (!container) return;
       const options = ['ALL', ...allClasses];
-      container.innerHTML = options.map(c =>
-        `<button type="button" onclick="toggleGroupInInput('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-input hover:opacity-80 transition">+ ${c}</button>`
-      ).join('');
+      const container = document.getElementById('prob-class-chips');
+      if (container) {
+        container.innerHTML = options.map(c =>
+          `<button type="button" onclick="toggleGroupInInput('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-input hover:opacity-80 transition">+ ${c}</button>`
+        ).join('');
+      }
+      const bulkContainer = document.getElementById('bulk-prob-class-chips');
+      if (bulkContainer) {
+        bulkContainer.innerHTML = options.map(c =>
+          `<button type="button" onclick="toggleBulkProbGroupChip('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-surface hover:opacity-80 transition">+ ${c}</button>`
+        ).join('');
+      }
+    }
+
+    function toggleBulkProbGroupChip(groupName) {
+      const inp = document.getElementById('bulk-prob-groups');
+      if (!inp) return;
+      if (groupName === 'ALL') {
+        inp.value = 'ALL';
+        return;
+      }
+      let current = inp.value.split(',').map(s => s.trim()).filter(s => s && s.toUpperCase() !== 'ALL');
+      if (current.includes(groupName)) {
+        current = current.filter(g => g !== groupName);
+      } else {
+        current.push(groupName);
+      }
+      inp.value = current.length ? current.join(', ') : 'ALL';
     }
 
     function toggleGroupInInput(groupName) {
@@ -1154,20 +1199,86 @@
 
     function renderManageProblemsTable() {
       const tbody = document.getElementById('manage-problems-tbody');
+      const selectAllBox = document.getElementById('select-all-probs');
       if (!tbody) return;
-      tbody.innerHTML = allProblems.map(p => `
-        <tr>
-          <td class="p-2.5 font-medium">#${p.id}</td>
-          <td class="p-2.5 font-medium">${p.title}</td>
-          <td class="p-2.5 uppercase theme-text-muted">${p.language}</td>
-          <td class="p-2.5 theme-text-muted">${p.time_limit_ms || 2000} ms</td>
-          <td class="p-2.5 theme-text-muted">${p.assigned_groups || 'ALL'}</td>
-          <td class="p-2.5 flex items-center gap-3">
-            <button onclick="editProblemById(${p.id})" class="theme-accent hover:underline">Edit</button>
-            <button onclick="deleteProblem(${p.id})" class="text-rose-500 hover:underline">Delete</button>
-          </td>
-        </tr>
-      `).join('');
+
+      tbody.innerHTML = allProblems.map(p => {
+        const checked = selectedProbIds.has(p.id) ? 'checked' : '';
+        return `
+          <tr>
+            <td class="p-2.5">
+              <input type="checkbox" ${checked} onchange="toggleProbSelection(${p.id}, this.checked)" />
+            </td>
+            <td class="p-2.5 font-medium">#${p.id}</td>
+            <td class="p-2.5 font-medium">${p.title}</td>
+            <td class="p-2.5 uppercase theme-text-muted">${p.language}</td>
+            <td class="p-2.5 theme-text-muted">${p.time_limit_ms || 2000} ms</td>
+            <td class="p-2.5 theme-text-muted">${p.assigned_groups || 'ALL'}</td>
+            <td class="p-2.5 flex items-center gap-3">
+              <button onclick="editProblemById(${p.id})" class="theme-accent hover:underline">Edit</button>
+              <button onclick="deleteProblem(${p.id})" class="text-rose-500 hover:underline">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (selectAllBox) {
+        selectAllBox.checked = allProblems.length > 0 && allProblems.every(p => selectedProbIds.has(p.id));
+      }
+      updateBulkProbToolbar();
+    }
+
+    function toggleProbSelection(id, isChecked) {
+      if (isChecked) selectedProbIds.add(id);
+      else selectedProbIds.delete(id);
+      const selectAllBox = document.getElementById('select-all-probs');
+      if (selectAllBox) {
+        selectAllBox.checked = allProblems.length > 0 && allProblems.every(p => selectedProbIds.has(p.id));
+      }
+      updateBulkProbToolbar();
+    }
+
+    function toggleSelectAllProbs(isChecked) {
+      allProblems.forEach(p => {
+        if (isChecked) selectedProbIds.add(p.id);
+        else selectedProbIds.delete(p.id);
+      });
+      renderManageProblemsTable();
+    }
+
+    function clearProbSelection() {
+      selectedProbIds.clear();
+      renderManageProblemsTable();
+    }
+
+    function updateBulkProbToolbar() {
+      const toolbar = document.getElementById('bulk-prob-toolbar');
+      const countEl = document.getElementById('bulk-prob-count');
+      if (!toolbar || !countEl) return;
+      const count = selectedProbIds.size;
+      if (count > 0) {
+        toolbar.classList.remove('hidden');
+        countEl.textContent = `${count} problem(s) selected`;
+      } else {
+        toolbar.classList.add('hidden');
+      }
+    }
+
+    async function bulkUpdateProblemGroups() {
+      const ids = Array.from(selectedProbIds);
+      if (ids.length === 0) return;
+      const newGroups = document.getElementById('bulk-prob-groups').value.trim() || 'ALL';
+      if (!confirm(`Update assigned groups of ${ids.length} selected problem(s) to "${newGroups}"?`)) return;
+
+      const { error } = await sb
+        .from('problems')
+        .update({ assigned_groups: newGroups })
+        .in('id', ids);
+
+      if (error) return alert('Failed to update groups: ' + error.message);
+      selectedProbIds.clear();
+      alert(`Updated ${ids.length} problem(s) to group(s): ${newGroups}`);
+      await loadProblems();
     }
 
     function toggleTeacherFormFields() {
