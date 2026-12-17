@@ -384,12 +384,18 @@
     <!-- View 3: Instructor Class Dashboard -->
     <section id="view-teacher-dashboard" class="hidden max-w-7xl w-full mx-auto p-6 space-y-6">
       <div class="theme-surface border rounded-xl p-6">
-        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div>
             <h2 class="text-lg font-bold theme-accent">Student Progress Summary</h2>
-            <p class="text-xs theme-text-muted">Unique problems solved (Accepted) per student.</p>
+            <p class="text-xs theme-text-muted">Unique problems solved (Accepted) per student. Click any student card to view details.</p>
           </div>
-          <span id="summary-total-badge" class="text-xs font-semibold px-2.5 py-1 rounded theme-input border theme-text-secondary"></span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="summary-filter-group" onchange="syncGroupFilter(this.value)"
+              class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+              <option value="">All Classes / Groups</option>
+            </select>
+            <span id="summary-total-badge" class="text-xs font-semibold px-2.5 py-1.5 rounded theme-input border theme-text-secondary"></span>
+          </div>
         </div>
         <div id="student-progress-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <p class="text-xs theme-text-muted">Loading progress summary...</p>
@@ -492,14 +498,16 @@
             class="theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
           <input id="usr-name" type="text" placeholder="Full Name"
             class="theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
-          <select id="usr-group" class="theme-input border rounded px-3 py-2 text-xs focus:outline-none">
-            <option value="Default">Default</option>
-          </select>
+          <div>
+            <input id="usr-group" type="text" placeholder="e.g. 2629ICT, 4A" value="Default"
+              class="w-full theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
+          </div>
           <select id="usr-role" class="theme-input border rounded px-3 py-2 text-xs focus:outline-none">
             <option value="student">Student</option>
             <option value="teacher">Instructor</option>
           </select>
         </div>
+        <div id="usr-class-chips" class="flex flex-wrap gap-1.5"></div>
         <button onclick="upsertUser()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-5 py-2 rounded-lg transition">
           Add / Update User
         </button>
@@ -591,6 +599,46 @@
         </div>
       </div>
     </section>
+  </div>
+
+
+  <!-- Student Detail Modal -->
+  <div id="student-detail-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="theme-surface border rounded-xl max-w-4xl w-full max-h-[85vh] flex flex-col p-6 space-y-4">
+      <div class="flex justify-between items-start gap-4">
+        <div>
+          <h3 id="st-modal-title" class="text-lg font-bold theme-accent"></h3>
+          <p id="st-modal-sub" class="text-xs theme-text-muted mt-0.5"></p>
+        </div>
+        <button onclick="closeStudentModal()" class="theme-text-muted hover:opacity-80 text-sm font-semibold">Close</button>
+      </div>
+      <div class="overflow-y-auto space-y-5 pr-1">
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wide theme-text-muted mb-2">Problem Checklist</h4>
+          <div id="st-modal-problems" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wide theme-text-muted mb-2">Personal Submission History</h4>
+          <div class="overflow-x-auto border theme-border rounded-lg">
+            <table class="w-full text-left text-xs">
+              <thead class="theme-text-muted border-b theme-border theme-input">
+                <tr>
+                  <th class="p-2.5">Problem</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5">Runtime</th>
+                  <th class="p-2.5">Submitted At</th>
+                  <th class="p-2.5">Action</th>
+                </tr>
+              </thead>
+              <tbody id="st-modal-history" class="divide-y theme-divide"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end">
+        <button onclick="closeStudentModal()" class="theme-input border text-xs font-medium px-4 py-2 rounded transition">Close</button>
+      </div>
+    </div>
   </div>
 
   <!-- Submission Code Modal -->
@@ -805,12 +853,25 @@
       renderManageProblemsTable();
     }
 
+    function getUserGroups(userObj) {
+      const raw = (userObj?.group_name || 'Default').trim();
+      if (!raw) return ['Default'];
+      return raw.split(',').map(g => g.trim()).filter(Boolean);
+    }
+
+    function userInGroup(userObj, targetGroup) {
+      if (!targetGroup || targetGroup === 'ALL') return true;
+      const t = targetGroup.trim().toLowerCase();
+      return getUserGroups(userObj).some(g => g.toLowerCase() === t);
+    }
+
     function isProblemVisibleToGroup(prob, groupName) {
       const raw = (prob.assigned_groups || 'ALL').trim();
       if (!raw || raw.toUpperCase() === 'ALL') return true;
       if (!groupName || groupName === 'ALL') return true;
-      const list = raw.split(',').map(g => g.trim().toLowerCase());
-      return list.includes(groupName.trim().toLowerCase());
+      const probGroups = raw.split(',').map(g => g.trim().toLowerCase());
+      const userGroups = String(groupName).split(',').map(g => g.trim().toLowerCase()).filter(Boolean);
+      return userGroups.some(ug => probGroups.includes(ug));
     }
 
     function applyProblemFilter() {
@@ -1409,12 +1470,21 @@ __out.getvalue()
       updateBulkDeleteBtn();
 
       const groupSet = new Set();
-      allUsers.forEach(u => { if (u.group_name) groupSet.add(u.group_name); });
+      allUsers.forEach(u => getUserGroups(u).forEach(g => groupSet.add(g)));
+      const sortedGroups = Array.from(groupSet).sort();
+      const grpOptions = '<option value="">All Classes / Groups</option>' +
+        sortedGroups.map(g => `<option value="${g}">${g}</option>`).join('');
+
       const grpSel = document.getElementById('filter-group');
       const prevGrp = grpSel.value;
-      grpSel.innerHTML = '<option value="">All Classes / Groups</option>' +
-        Array.from(groupSet).sort().map(g => `<option value="${g}">${g}</option>`).join('');
-      if (Array.from(groupSet).includes(prevGrp)) grpSel.value = prevGrp;
+      grpSel.innerHTML = grpOptions;
+      if (sortedGroups.includes(prevGrp)) grpSel.value = prevGrp;
+
+      const sumGrpSel = document.getElementById('summary-filter-group');
+      if (sumGrpSel) {
+        sumGrpSel.innerHTML = grpOptions;
+        sumGrpSel.value = grpSel.value;
+      }
 
       const probSel = document.getElementById('filter-problem');
       const prevProb = probSel.value;
@@ -1430,10 +1500,21 @@ __out.getvalue()
       renderDashboardTable();
     }
 
+    function syncGroupFilter(val) {
+      const f = document.getElementById('filter-group');
+      const s = document.getElementById('summary-filter-group');
+      if (f) f.value = val;
+      if (s) s.value = val;
+      renderDashboard();
+    }
+
     function renderProgressSummary() {
       const selectedGroup = document.getElementById('filter-group').value;
+      const sumSel = document.getElementById('summary-filter-group');
+      if (sumSel && sumSel.value !== selectedGroup) sumSel.value = selectedGroup;
+
       const students = allUsers.filter(u =>
-        u.role === 'student' && (!selectedGroup || (u.group_name || 'Default') === selectedGroup)
+        u.role === 'student' && (!selectedGroup || userInGroup(u, selectedGroup))
       );
 
       const solvedMap = {};
@@ -1462,22 +1543,91 @@ __out.getvalue()
         const solvedSet = solvedMap[st.email] || new Set();
         const solvedCount = relevantProblems.filter(p => solvedSet.has(p.id)).length;
         const pct = totalProbCount > 0 ? Math.round((solvedCount / totalProbCount) * 100) : 0;
+        const escapedEmail = st.email.replace(/'/g, "\\'");
+        const groupBadges = getUserGroups(st).map(g =>
+          `<span class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted">${escapeHtml(g)}</span>`
+        ).join('');
         return `
-          <div class="theme-input border rounded-lg p-3 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-xs theme-text-primary">${st.student_id} ${st.name}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted">${st.group_name || 'Default'}</span>
+          <button type="button" onclick="openStudentModal('${escapedEmail}')"
+            class="text-left theme-input border hover:border-sky-500/70 rounded-lg p-3 flex flex-col gap-1.5 transition cursor-pointer">
+            <div class="flex items-start justify-between gap-2 w-full">
+              <span class="font-bold text-xs theme-text-primary">${escapeHtml(st.student_id)} ${escapeHtml(st.name)}</span>
+              <div class="flex flex-wrap justify-end gap-1">${groupBadges}</div>
             </div>
-            <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center justify-between text-xs w-full">
               <span class="text-emerald-500 font-semibold">${solvedCount} / ${totalProbCount} Solved</span>
               <span class="theme-text-muted">${pct}%</span>
             </div>
             <div class="w-full h-1.5 bg-slate-500/20 rounded-full overflow-hidden">
               <div class="h-full bg-emerald-500" style="width: ${pct}%"></div>
             </div>
-          </div>
+          </button>
         `;
       }).join('');
+    }
+
+    function openStudentModal(email) {
+      const st = allUsers.find(u => u.email === email);
+      if (!st) return;
+
+      const selectedGroup = document.getElementById('filter-group').value;
+      const relevantProblems = selectedGroup
+        ? allProblems.filter(p => isProblemVisibleToGroup(p, selectedGroup))
+        : allProblems.filter(p => isProblemVisibleToGroup(p, st.group_name || 'Default'));
+
+      const studentSubs = allSubmissions.filter(s => s.user_email === email);
+      const statusByProb = {};
+      studentSubs.forEach(s => {
+        if (statusByProb[s.problem_id] === 'Accepted') return;
+        statusByProb[s.problem_id] = s.status;
+      });
+
+      document.getElementById('st-modal-title').textContent = `${st.student_id} ${st.name}`;
+      document.getElementById('st-modal-sub').textContent = `${st.email} · Classes: ${getUserGroups(st).join(', ')}`;
+
+      const probGrid = document.getElementById('st-modal-problems');
+      probGrid.innerHTML = relevantProblems.map(p => {
+        const stStatus = statusByProb[p.id];
+        let badgeHtml = '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-500/20 theme-text-muted">Not Started</span>';
+        if (stStatus === 'Accepted') {
+          badgeHtml = '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-semibold">Solved</span>';
+        } else if (stStatus) {
+          badgeHtml = `<span class="text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-500 font-medium">${escapeHtml(stStatus)}</span>`;
+        }
+        return `
+          <div class="theme-input border rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <span class="truncate font-medium">#${p.id} [${p.language.toUpperCase()}] ${escapeHtml(p.title)}</span>
+            ${badgeHtml}
+          </div>
+        `;
+      }).join('') || '<p class="text-xs theme-text-muted">No problems assigned.</p>';
+
+      const histTbody = document.getElementById('st-modal-history');
+      if (studentSubs.length === 0) {
+        histTbody.innerHTML = '<tr><td colspan="5" class="p-3 text-center theme-text-muted">No submissions yet.</td></tr>';
+      } else {
+        histTbody.innerHTML = studentSubs.map(r => {
+          const badge = getStatusClass(r.status);
+          const timeStr = new Date(r.created_at).toLocaleString('en-GB', { hour12: false });
+          return `
+            <tr>
+              <td class="p-2.5">[${r.problems?.language?.toUpperCase() || ''}] ${escapeHtml(r.problems?.title || '')}</td>
+              <td class="p-2.5 ${badge}">${r.status}</td>
+              <td class="p-2.5 theme-text-muted">${r.exec_time_ms ?? 0} ms</td>
+              <td class="p-2.5 theme-text-muted">${timeStr}</td>
+              <td class="p-2.5">
+                <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('student-detail-modal').classList.remove('hidden');
+    }
+
+    function closeStudentModal() {
+      document.getElementById('student-detail-modal').classList.add('hidden');
     }
 
     function getFilteredSubmissions() {
@@ -1488,7 +1638,7 @@ __out.getvalue()
       const sortBy = document.getElementById('sort-by').value;
 
       let rows = allSubmissions.filter(r => {
-        if (group && (r.allowed_users?.group_name || 'Default') !== group) return false;
+        if (group && !userInGroup(r.allowed_users, group)) return false;
         if (probId && String(r.problem_id) !== probId) return false;
         if (status && r.status !== status) return false;
         if (search) {
@@ -1616,7 +1766,7 @@ __out.getvalue()
       updateBulkDeleteUsersBtn();
 
       const groupSet = new Set(allClasses);
-      allUsers.forEach(u => { if (u.group_name) groupSet.add(u.group_name); });
+      allUsers.forEach(u => getUserGroups(u).forEach(g => groupSet.add(g)));
       const rfGrp = document.getElementById('roster-filter-group');
       if (rfGrp) {
         const prev = rfGrp.value;
@@ -1635,7 +1785,7 @@ __out.getvalue()
       const sortBy = document.getElementById('roster-sort-by')?.value || 'group_id_asc';
 
       let rows = allUsers.filter(u => {
-        if (group && (u.group_name || 'Default') !== group) return false;
+        if (group && !userInGroup(u, group)) return false;
         if (role && (u.role || 'student') !== role) return false;
         if (search) {
           const hay = `${u.student_id || ''} ${u.name || ''} ${u.email || ''}`.toLowerCase();
@@ -1806,10 +1956,12 @@ __out.getvalue()
         </span>
       `).join('');
 
-      const usrGroupSel = document.getElementById('usr-group');
-      const prev = usrGroupSel.value;
-      usrGroupSel.innerHTML = allClasses.map(c => `<option value="${c}">${c}</option>`).join('');
-      if (allClasses.includes(prev)) usrGroupSel.value = prev;
+      const usrChips = document.getElementById('usr-class-chips');
+      if (usrChips) {
+        usrChips.innerHTML = allClasses.map(c =>
+          `<button type="button" onclick="toggleUserGroupChip('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-input hover:opacity-80 transition">+ ${escapeHtml(c)}</button>`
+        ).join('');
+      }
 
       const bulkGroupSel = document.getElementById('bulk-default-group');
       if (bulkGroupSel) {
@@ -1835,16 +1987,23 @@ __out.getvalue()
       await loadClassManager();
     }
 
+
+    function toggleUserGroupChip(groupName) {
+      const inp = document.getElementById('usr-group');
+      let current = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+      if (current.includes(groupName)) {
+        current = current.filter(g => g !== groupName);
+      } else {
+        current.push(groupName);
+      }
+      inp.value = current.length ? current.join(', ') : 'Default';
+    }
+
     function fillUserForm(u) {
       document.getElementById('usr-email').value = u.email;
       document.getElementById('usr-id').value = u.student_id || '';
       document.getElementById('usr-name').value = u.name || '';
-      const grp = u.group_name || 'Default';
-      const sel = document.getElementById('usr-group');
-      if (!allClasses.includes(grp)) {
-        sel.innerHTML += `<option value="${grp}">${grp}</option>`;
-      }
-      sel.value = grp;
+      document.getElementById('usr-group').value = u.group_name || 'Default';
       document.getElementById('usr-role').value = u.role || 'student';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
