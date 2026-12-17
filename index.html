@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="slate">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -13,29 +13,118 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
   <style>
     .code-font { font-family: 'Fira Code', 'Consolas', monospace; }
+
+    /* ================= Theme Variables ================= */
+    :root, [data-theme="slate"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-input: #0f172a;
+      --bg-code: #020617;
+      --border-color: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --text-code: #6ee7b7;
+      --accent: #38bdf8;
+    }
+
+    [data-theme="midnight"] {
+      --bg-body: #000000;
+      --bg-surface: #111111;
+      --bg-input: #0a0a0a;
+      --bg-code: #000000;
+      --border-color: #262626;
+      --text-primary: #fafafa;
+      --text-secondary: #d4d4d4;
+      --text-muted: #a3a3a3;
+      --text-code: #6ee7b7;
+      --accent: #60a5fa;
+    }
+
+    [data-theme="ocean"] {
+      --bg-body: #061423;
+      --bg-surface: #0f253c;
+      --bg-input: #081a2c;
+      --bg-code: #030c17;
+      --border-color: #1e3a5f;
+      --text-primary: #f0f9ff;
+      --text-secondary: #bae6fd;
+      --text-muted: #7dd3fc;
+      --text-code: #5eead4;
+      --accent: #38bdf8;
+    }
+
+    [data-theme="light"] {
+      --bg-body: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-input: #f8fafc;
+      --bg-code: #f8fafc;
+      --border-color: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --text-code: #0f172a;
+      --accent: #0284c7;
+    }
+
+    /* Apply Theme Variables Globally */
+    body {
+      background-color: var(--bg-body) !important;
+      color: var(--text-primary) !important;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .theme-surface {
+      background-color: var(--bg-surface) !important;
+      border-color: var(--border-color) !important;
+    }
+
+    .theme-input {
+      background-color: var(--bg-input) !important;
+      border-color: var(--border-color) !important;
+      color: var(--text-primary) !important;
+    }
+
+    .theme-code {
+      background-color: var(--bg-code) !important;
+      border-color: var(--border-color) !important;
+      color: var(--text-code) !important;
+    }
+
+    .theme-border {
+      border-color: var(--border-color) !important;
+    }
+
+    .theme-text-primary { color: var(--text-primary) !important; }
+    .theme-text-secondary { color: var(--text-secondary) !important; }
+    .theme-text-muted { color: var(--text-muted) !important; }
+    .theme-accent { color: var(--accent) !important; }
+
+    /* Ensure table dividers follow theme */
+    .theme-divide > :not([hidden]) ~ :not([hidden]) {
+      border-color: var(--border-color) !important;
+    }
   </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col">
 
   <!-- ================= Authentication Screen ================= -->
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4">
-    <div class="bg-slate-800 border border-slate-700 rounded-xl p-8 max-w-md w-full shadow-2xl">
+    <div class="theme-surface border rounded-xl p-8 max-w-md w-full shadow-2xl">
       <div class="mb-6">
-        <span class="inline-block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">
+        <span class="inline-block text-xs font-semibold uppercase tracking-wider theme-accent mb-2">
           CSWCSS Computer Studies
         </span>
-        <h1 class="text-2xl font-bold text-slate-100 mb-2">Online Judge System</h1>
-        <p class="text-slate-400 text-sm leading-relaxed">
+        <h1 class="text-2xl font-bold theme-text-primary mb-2">Online Judge System</h1>
+        <p class="theme-text-muted text-sm leading-relaxed">
           Automated grading and submission tracking for Python 3 and SQL-92 coursework.
         </p>
       </div>
 
-      <!-- Session Verification State (Prevents Login Flash on Redirect) -->
-      <div id="auth-loading" class="text-center py-4 text-slate-300 text-sm">
+      <div id="auth-loading" class="text-center py-4 theme-text-secondary text-sm">
         Verifying authentication session...
       </div>
 
-      <!-- Google Sign-In Container (Shown Only When Unauthenticated) -->
       <div id="auth-btn-box" class="hidden">
         <button
           onclick="loginWithGoogle()"
@@ -49,47 +138,48 @@
           </svg>
           Sign in with School Google Account
         </button>
-        <p class="text-xs text-slate-500 mt-4 text-center">
+        <p class="text-xs theme-text-muted mt-4 text-center">
           Access is restricted to authorized class accounts only.
         </p>
       </div>
 
-      <p id="login-msg" class="text-rose-400 text-sm mt-4 text-center"></p>
+      <p id="login-msg" class="text-rose-500 text-sm mt-4 text-center"></p>
     </div>
   </div>
 
   <!-- ================= Main Application Screen ================= -->
   <div id="app-screen" class="hidden flex-1 flex flex-col">
     <!-- Top Navigation Bar -->
-    <header class="bg-slate-800 border-b border-slate-700 px-6 py-3 flex items-center justify-between">
+    <header class="theme-surface border-b px-6 py-3 flex items-center justify-between flex-wrap gap-3">
       <div class="flex items-center gap-4">
-        <span class="font-bold text-lg text-sky-400 tracking-tight">Online Judge</span>
-        <span id="engine-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
+        <span class="font-bold text-lg theme-accent tracking-tight">Online Judge</span>
+        <span id="engine-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300 font-medium">
           Initializing Python 3 &amp; SQL-92 Engines...
         </span>
       </div>
-      <div class="flex items-center gap-3">
-        <span id="user-badge" class="text-sm text-slate-300"></span>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span id="user-badge" class="text-sm theme-text-secondary"></span>
         <!-- Instructor Navigation -->
         <div id="teacher-nav" class="hidden flex items-center gap-2">
-          <button onclick="switchView('solve')" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-slate-600 transition">
+          <button onclick="switchView('solve')" class="px-3 py-1.5 text-xs font-medium rounded border theme-border theme-input hover:opacity-80 transition">
             Student View
           </button>
-          <button onclick="switchView('teacher-add')" class="px-3 py-1.5 text-xs font-medium rounded bg-indigo-600 hover:bg-indigo-500 transition">
+          <button onclick="switchView('teacher-add')" class="px-3 py-1.5 text-xs font-medium rounded bg-indigo-600 hover:bg-indigo-500 text-white transition">
             Create Problem
           </button>
-          <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 transition">
+          <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-white transition">
             Class Dashboard
           </button>
-          <select id="theme-select" onchange="changeTheme(this.value)"
-            class="bg-slate-900 border border-slate-600 text-slate-200 text-xs rounded px-2 py-1.5 focus:outline-none focus:border-sky-500">
-            <option value="slate">Theme: Slate</option>
-            <option value="midnight">Theme: Midnight</option>
-            <option value="ocean">Theme: Ocean</option>
-            <option value="light">Theme: Light</option>
-          </select>
         </div>
-        <button onclick="logout()" class="text-xs font-medium text-slate-400 hover:text-rose-400 ml-2 transition">
+        <!-- Theme Switcher -->
+        <select id="theme-select" onchange="changeTheme(this.value)"
+          class="theme-input border text-xs rounded px-2 py-1.5 focus:outline-none">
+          <option value="slate">Theme: Slate</option>
+          <option value="midnight">Theme: Midnight</option>
+          <option value="ocean">Theme: Ocean</option>
+          <option value="light">Theme: Light</option>
+        </select>
+        <button onclick="logout()" class="text-xs font-medium theme-text-muted hover:text-rose-500 ml-1 transition">
           Sign Out
         </button>
       </div>
@@ -98,39 +188,39 @@
     <!-- View 1: Student Workspace -->
     <main id="view-solve" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
       <!-- Left Panel: Problem Selector & Statement -->
-      <div class="lg:col-span-5 bg-slate-800 border border-slate-700 rounded-xl p-5 flex flex-col">
+      <div class="lg:col-span-5 theme-surface border rounded-xl p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
-          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Select Problem</label>
-          <button onclick="loadProblems()" class="text-xs text-sky-400 hover:underline">Refresh Problem List</button>
+          <label class="text-xs font-semibold theme-text-muted uppercase tracking-wide">Select Problem</label>
+          <button onclick="loadProblems()" class="text-xs theme-accent hover:underline">Refresh Problem List</button>
         </div>
         <select id="problem-select" onchange="selectProblem()"
-          class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none focus:border-sky-500">
+          class="w-full theme-input border rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none">
         </select>
 
         <div id="problem-detail" class="flex-1 overflow-y-auto space-y-4">
           <div class="flex items-center gap-2">
-            <span id="prob-lang-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300"></span>
-            <h2 id="prob-title" class="text-xl font-bold text-slate-100"></h2>
+            <span id="prob-lang-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-600"></span>
+            <h2 id="prob-title" class="text-xl font-bold theme-text-primary"></h2>
           </div>
-          <div id="prob-desc" class="text-slate-300 text-sm whitespace-pre-line leading-relaxed"></div>
+          <div id="prob-desc" class="theme-text-secondary text-sm whitespace-pre-line leading-relaxed"></div>
           <div id="prob-schema-box" class="hidden">
-            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Database Schema &amp; Sample Data (SQL-92)</h3>
-            <pre id="prob-schema" class="bg-slate-950 p-3 rounded-lg text-xs text-emerald-300 overflow-x-auto code-font"></pre>
+            <h3 class="text-xs font-semibold theme-text-muted uppercase tracking-wide mb-1">Database Schema &amp; Sample Data (SQL-92)</h3>
+            <pre id="prob-schema" class="theme-code border p-3 rounded-lg text-xs overflow-x-auto code-font"></pre>
           </div>
         </div>
       </div>
 
       <!-- Right Panel: Code Editor, Output & Submission History -->
       <div class="lg:col-span-7 flex flex-col gap-4">
-        <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col flex-1">
+        <div class="theme-surface border rounded-xl p-4 flex flex-col flex-1">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Code Editor</span>
-            <button onclick="resetStarterCode()" class="text-xs text-slate-400 hover:text-white transition">Reset Starter Code</button>
+            <span class="text-xs font-semibold theme-text-muted uppercase tracking-wide">Code Editor</span>
+            <button onclick="resetStarterCode()" class="text-xs theme-text-muted hover:opacity-80 transition">Reset Starter Code</button>
           </div>
           <textarea id="code-editor" rows="12" spellcheck="false"
-            class="w-full flex-1 bg-slate-950 text-emerald-300 code-font text-sm p-4 rounded-lg border border-slate-700 focus:outline-none focus:border-sky-500"></textarea>
+            class="w-full flex-1 theme-code code-font text-sm p-4 rounded-lg border focus:outline-none"></textarea>
           <div class="flex items-center justify-between mt-3">
-            <span id="lint-warning" class="text-xs text-amber-400"></span>
+            <span id="lint-warning" class="text-xs text-amber-500"></span>
             <button onclick="submitCode()" id="btn-submit"
               class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold px-6 py-2 rounded-lg transition">
               Run &amp; Submit
@@ -139,19 +229,19 @@
         </div>
 
         <!-- Tabs: Evaluation Result / Submission History -->
-        <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 h-64 flex flex-col">
-          <div class="flex gap-5 border-b border-slate-700 pb-2 mb-3">
-            <button onclick="switchBottomTab('result')" id="tab-result" class="text-sm font-semibold text-sky-400">Evaluation Result</button>
-            <button onclick="switchBottomTab('history')" id="tab-history" class="text-sm font-semibold text-slate-400 hover:text-white transition">Submission History</button>
+        <div class="theme-surface border rounded-xl p-4 h-64 flex flex-col">
+          <div class="flex gap-5 border-b theme-border pb-2 mb-3">
+            <button onclick="switchBottomTab('result')" id="tab-result" class="text-sm font-semibold theme-accent">Evaluation Result</button>
+            <button onclick="switchBottomTab('history')" id="tab-history" class="text-sm font-semibold theme-text-muted hover:opacity-80 transition">Submission History</button>
           </div>
 
           <div id="panel-result" class="flex-1 overflow-y-auto text-sm">
-            <p class="text-slate-400">No submissions evaluated yet.</p>
+            <p class="theme-text-muted">No submissions evaluated yet.</p>
           </div>
 
           <div id="panel-history" class="hidden flex-1 overflow-y-auto">
             <table class="w-full text-left text-xs">
-              <thead class="text-slate-400 border-b border-slate-700">
+              <thead class="theme-text-muted border-b theme-border">
                 <tr>
                   <th class="py-1.5">Timestamp</th>
                   <th class="py-1.5">Status</th>
@@ -159,7 +249,7 @@
                   <th class="py-1.5">Action</th>
                 </tr>
               </thead>
-              <tbody id="history-tbody" class="divide-y divide-slate-700/50"></tbody>
+              <tbody id="history-tbody" class="divide-y theme-divide"></tbody>
             </table>
           </div>
         </div>
@@ -168,47 +258,45 @@
 
     <!-- View 2: Instructor Problem Creation -->
     <section id="view-teacher-add" class="hidden max-w-3xl w-full mx-auto p-6">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4">
-        <h2 class="text-xl font-bold text-indigo-400">Create New Problem</h2>
+      <div class="theme-surface border rounded-xl p-6 space-y-4">
+        <h2 class="text-xl font-bold text-indigo-500">Create New Problem</h2>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Problem Title</label>
-            <input id="new-title" type="text" placeholder="e.g., Count Passing Students" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+            <label class="block text-xs font-medium theme-text-muted mb-1">Problem Title</label>
+            <input id="new-title" type="text" placeholder="e.g., Count Passing Students" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-400 mb-1">Language</label>
-            <select id="new-lang" onchange="toggleTeacherFormFields()" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
+            <label class="block text-xs font-medium theme-text-muted mb-1">Language</label>
+            <select id="new-lang" onchange="toggleTeacherFormFields()" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none">
               <option value="python">Python 3</option>
               <option value="sql">SQL-92</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Problem Description</label>
-          <textarea id="new-desc" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"></textarea>
+          <label class="block text-xs font-medium theme-text-muted mb-1">Problem Description</label>
+          <textarea id="new-desc" rows="3" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Starter Code</label>
-          <textarea id="new-starter" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm code-font focus:outline-none focus:border-indigo-500"></textarea>
+          <label class="block text-xs font-medium theme-text-muted mb-1">Starter Code</label>
+          <textarea id="new-starter" rows="3" class="w-full theme-code border rounded px-3 py-2 text-sm code-font focus:outline-none"></textarea>
         </div>
 
-        <!-- Python Test Cases -->
         <div id="teacher-python-fields" class="space-y-2">
-          <label class="block text-xs font-medium text-amber-400">Python Test Cases (JSON array containing "input" and "expected")</label>
-          <textarea id="new-py-cases" rows="4" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font">[{"input": "5\n10\n", "expected": "15"}, {"input": "0\n0\n", "expected": "0"}]</textarea>
+          <label class="block text-xs font-medium text-amber-500">Python Test Cases (JSON array containing "input" and "expected")</label>
+          <textarea id="new-py-cases" rows="4" class="w-full theme-code border rounded px-3 py-2 text-xs code-font">[{"input": "5\n10\n", "expected": "15"}, {"input": "0\n0\n", "expected": "0"}]</textarea>
         </div>
 
-        <!-- SQL Configuration -->
         <div id="teacher-sql-fields" class="hidden space-y-3">
           <div>
-            <label class="block text-xs font-medium text-emerald-400 mb-1">Setup SQL (Schema &amp; Seed Data)</label>
-            <textarea id="new-sql-setup" rows="4" placeholder="CREATE TABLE students (id INT, score INT); INSERT INTO students VALUES (1, 85);" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font"></textarea>
+            <label class="block text-xs font-medium text-emerald-500 mb-1">Setup SQL (Schema &amp; Seed Data)</label>
+            <textarea id="new-sql-setup" rows="4" placeholder="CREATE TABLE students (id INT, score INT); INSERT INTO students VALUES (1, 85);" class="w-full theme-code border rounded px-3 py-2 text-xs code-font"></textarea>
           </div>
           <div>
-            <label class="block text-xs font-medium text-emerald-400 mb-1">Reference Solution SQL-92 (Expected output will be compared against this query)</label>
-            <textarea id="new-sql-sol" rows="2" placeholder="SELECT COUNT(*) FROM students WHERE score >= 60;" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font"></textarea>
+            <label class="block text-xs font-medium text-emerald-500 mb-1">Reference Solution SQL-92 (Expected output will be compared against this query)</label>
+            <textarea id="new-sql-sol" rows="2" placeholder="SELECT COUNT(*) FROM students WHERE score >= 60;" class="w-full theme-code border rounded px-3 py-2 text-xs code-font"></textarea>
           </div>
-          <label class="flex items-center gap-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 text-xs theme-text-secondary">
             <input id="new-sql-order" type="checkbox" /> Enforce strict row ordering (enable if ORDER BY is required)
           </label>
         </div>
@@ -221,14 +309,14 @@
 
     <!-- View 3: Instructor Class Dashboard -->
     <section id="view-teacher-dashboard" class="hidden max-w-6xl w-full mx-auto p-6">
-      <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
+      <div class="theme-surface border rounded-xl p-6">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-bold text-emerald-400">Class Submissions Overview</h2>
-          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 rounded transition">Refresh Records</button>
+          <h2 class="text-xl font-bold text-emerald-500">Class Submissions Overview</h2>
+          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs font-medium theme-input border rounded hover:opacity-80 transition">Refresh Records</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
-            <thead class="text-slate-400 border-b border-slate-700 bg-slate-900/50">
+            <thead class="theme-text-muted border-b theme-border theme-input">
               <tr>
                 <th class="p-2.5">Student ID</th>
                 <th class="p-2.5">Name</th>
@@ -238,7 +326,7 @@
                 <th class="p-2.5">Action</th>
               </tr>
             </thead>
-            <tbody id="dashboard-tbody" class="divide-y divide-slate-700"></tbody>
+            <tbody id="dashboard-tbody" class="divide-y theme-divide"></tbody>
           </table>
         </div>
       </div>
@@ -247,16 +335,16 @@
 
   <!-- Submission Code Modal -->
   <div id="code-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-800 border border-slate-600 rounded-xl max-w-2xl w-full p-6 space-y-4">
+    <div class="theme-surface border rounded-xl max-w-2xl w-full p-6 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 id="modal-title" class="font-bold text-sky-400">Submitted Code</h3>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm font-semibold">Close</button>
+        <h3 id="modal-title" class="font-bold theme-accent">Submitted Code</h3>
+        <button onclick="closeModal()" class="theme-text-muted hover:opacity-80 text-sm font-semibold">Close</button>
       </div>
-      <p id="modal-detail" class="text-xs text-amber-300 bg-slate-900 p-2 rounded whitespace-pre-wrap"></p>
-      <pre id="modal-code" class="bg-slate-950 p-4 rounded-lg text-xs text-emerald-300 code-font max-h-80 overflow-y-auto"></pre>
+      <p id="modal-detail" class="text-xs text-amber-500 theme-input border p-2 rounded whitespace-pre-wrap"></p>
+      <pre id="modal-code" class="theme-code border p-4 rounded-lg text-xs code-font max-h-80 overflow-y-auto"></pre>
       <div class="flex justify-end gap-2">
         <button onclick="restoreFromModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium px-4 py-2 rounded transition">Load into Editor</button>
-        <button onclick="closeModal()" class="bg-slate-700 hover:bg-slate-600 text-xs font-medium px-4 py-2 rounded transition">Close</button>
+        <button onclick="closeModal()" class="theme-input border text-xs font-medium px-4 py-2 rounded transition">Close</button>
       </div>
     </div>
   </div>
@@ -277,8 +365,19 @@
     let SQL = null;
     let modalCodeCache = '';
 
-    // 1. Application & Engine Initialization
+    // 1. Theme Switching
+    function changeTheme(themeName) {
+      const validThemes = ['slate', 'midnight', 'ocean', 'light'];
+      const selected = validThemes.includes(themeName) ? themeName : 'slate';
+      document.documentElement.setAttribute('data-theme', selected);
+      localStorage.setItem('oj_theme', selected);
+      const sel = document.getElementById('theme-select');
+      if (sel) sel.value = selected;
+    }
+
+    // 2. Application & Engine Initialization
     window.onload = async () => {
+      changeTheme(localStorage.getItem('oj_theme') || 'slate');
       initEngines();
       const { data: { session } } = await sb.auth.getSession();
       if (session) {
@@ -295,13 +394,13 @@
         SQL = await initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}` });
         const badge = document.getElementById('engine-status');
         badge.textContent = 'Engines Ready (Python 3 & SQL-92)';
-        badge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
+        badge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-600 font-medium';
       } catch (e) {
         document.getElementById('engine-status').textContent = 'Engine initialization failed. Please refresh.';
       }
     }
 
-    // 2. Google OAuth Authentication & Whitelist Verification
+    // 3. Google OAuth Authentication & Whitelist Verification
     async function loginWithGoogle() {
       const msgEl = document.getElementById('login-msg');
       msgEl.textContent = 'Redirecting to Google Sign-In...';
@@ -355,7 +454,7 @@
       location.reload();
     }
 
-    // 3. Problem Bank Management
+    // 4. Problem Bank Management
     async function loadProblems() {
       const { data } = await sb.from('problems').select('*').order('id', { ascending: true });
       problems = data || [];
@@ -386,26 +485,7 @@
       if (currentProblem) document.getElementById('code-editor').value = currentProblem.starter_code || '';
     }
 
-    // Theme Switching (Background Colour)
-    const THEMES = {
-      slate:    '#0f172a', // Default Slate Dark
-      midnight: '#000000', // Pure Black
-      ocean:    '#0c192c', // Deep Ocean Blue
-      light:    '#f1f5f9'  // Soft Light Grey
-    };
-
-    function changeTheme(themeName) {
-      const bg = THEMES[themeName] || THEMES.slate;
-      document.body.style.backgroundColor = bg;
-      localStorage.setItem('oj_theme', themeName);
-      const sel = document.getElementById('theme-select');
-      if (sel) sel.value = themeName;
-    }
-
-// 在 window.onload 裡面第一行加上這句，自動載入上次選的背景顏色：
-// changeTheme(localStorage.getItem('oj_theme') || 'slate');
-
-    // 4. Evaluation Engine (Python 3 & SQL-92)
+    // 5. Evaluation Engine (Python 3 & SQL-92)
     async function submitCode() {
       if (!currentProblem) return;
       const code = document.getElementById('code-editor').value;
@@ -444,12 +524,12 @@
       });
 
       switchBottomTab('result');
-      const color = status === 'Accepted' ? 'text-emerald-400' : 'text-rose-400';
+      const color = status === 'Accepted' ? 'text-emerald-500' : 'text-rose-500';
       const label = status === 'Accepted' ? 'Accepted (All Test Cases Passed)' : status;
       document.getElementById('panel-result').innerHTML = `
         <div class="font-bold text-base ${color} mb-1">${label}</div>
-        <div class="text-xs text-slate-400 mb-2">Execution Time: ${execTime} ms (Saved to cloud history)</div>
-        <pre class="bg-slate-950 p-3 rounded text-xs text-slate-200 whitespace-pre-wrap">${detail}</pre>
+        <div class="text-xs theme-text-muted mb-2">Execution Time: ${execTime} ms (Saved to cloud history)</div>
+        <pre class="theme-code border p-3 rounded text-xs whitespace-pre-wrap">${detail}</pre>
       `;
 
       await loadMyHistory();
@@ -527,7 +607,7 @@ __out.getvalue()
       }
     }
 
-    // 5. Personal Submission History
+    // 6. Personal Submission History
     async function loadMyHistory() {
       if (!currentProblem) return;
       const { data } = await sb.from('submissions')
@@ -538,27 +618,27 @@ __out.getvalue()
 
       const tbody = document.getElementById('history-tbody');
       if (!data || data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-slate-500">No submissions found for this problem.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="py-3 theme-text-muted">No submissions found for this problem.</td></tr>';
         return;
       }
 
       tbody.innerHTML = data.map(row => {
-        const badge = row.status === 'Accepted' ? 'text-emerald-400 font-bold' : 'text-rose-400';
+        const badge = row.status === 'Accepted' ? 'text-emerald-500 font-bold' : 'text-rose-500';
         const timeStr = new Date(row.created_at).toLocaleString('en-GB', { hour12: false });
         return `
           <tr>
-            <td class="py-2 text-slate-300">${timeStr}</td>
+            <td class="py-2 theme-text-secondary">${timeStr}</td>
             <td class="py-2 ${badge}">${row.status}</td>
-            <td class="py-2 text-slate-400">${row.exec_time_ms} ms</td>
+            <td class="py-2 theme-text-muted">${row.exec_time_ms} ms</td>
             <td class="py-2">
-              <button onclick='openCodeModal(${JSON.stringify(row)})' class="text-sky-400 hover:underline">View / Restore</button>
+              <button onclick='openCodeModal(${JSON.stringify(row)})' class="theme-accent hover:underline">View / Restore</button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    // 6. Instructor Tools
+    // 7. Instructor Tools
     function switchView(viewName) {
       ['solve', 'teacher-add', 'teacher-dashboard'].forEach(v => {
         document.getElementById('view-' + v).classList.add('hidden');
@@ -601,7 +681,7 @@ __out.getvalue()
 
       const tbody = document.getElementById('dashboard-tbody');
       tbody.innerHTML = (data || []).map(r => {
-        const badge = r.status === 'Accepted' ? 'text-emerald-400 font-bold' : 'text-rose-400';
+        const badge = r.status === 'Accepted' ? 'text-emerald-500 font-bold' : 'text-rose-500';
         const timeStr = new Date(r.created_at).toLocaleString('en-GB', { hour12: false });
         return `
           <tr>
@@ -609,9 +689,9 @@ __out.getvalue()
             <td class="p-2.5 font-medium">${r.allowed_users?.name || r.user_email}</td>
             <td class="p-2.5">[${r.problems?.language?.toUpperCase()}] ${r.problems?.title}</td>
             <td class="p-2.5 ${badge}">${r.status}</td>
-            <td class="p-2.5 text-slate-400">${timeStr}</td>
+            <td class="p-2.5 theme-text-muted">${timeStr}</td>
             <td class="p-2.5">
-              <button onclick='openCodeModal(${JSON.stringify(r)})' class="text-sky-400 hover:underline">View Code</button>
+              <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View Code</button>
             </td>
           </tr>
         `;
@@ -621,8 +701,8 @@ __out.getvalue()
     function switchBottomTab(tab) {
       document.getElementById('panel-result').classList.toggle('hidden', tab !== 'result');
       document.getElementById('panel-history').classList.toggle('hidden', tab !== 'history');
-      document.getElementById('tab-result').className = tab === 'result' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400 hover:text-white transition';
-      document.getElementById('tab-history').className = tab === 'history' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400 hover:text-white transition';
+      document.getElementById('tab-result').className = tab === 'result' ? 'text-sm font-semibold theme-accent' : 'text-sm font-semibold theme-text-muted hover:opacity-80 transition';
+      document.getElementById('tab-history').className = tab === 'history' ? 'text-sm font-semibold theme-accent' : 'text-sm font-semibold theme-text-muted hover:opacity-80 transition';
     }
 
     function openCodeModal(row) {
@@ -633,6 +713,18 @@ __out.getvalue()
       document.getElementById('code-modal').classList.remove('hidden');
     }
 
+    function closeModal() {
+      document.getElementById('code-modal').classList.add('hidden');
+    }
+
+    function restoreFromModal() {
+      document.getElementById('code-editor').value = modalCodeCache;
+      closeModal();
+      switchView('solve');
+    }
+  </script>
+</body>
+</html>
     function closeModal() {
       document.getElementById('code-modal').classList.add('hidden');
     }
