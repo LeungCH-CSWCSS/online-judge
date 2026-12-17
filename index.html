@@ -505,16 +505,79 @@
         </button>
       </div>
 
+      <!-- Step 3: Bulk Import Users -->
+      <div class="theme-surface border rounded-xl p-6 space-y-4">
+        <div>
+          <h2 class="text-xl font-bold theme-accent">3. Bulk Import Users (CSV / Excel Paste)</h2>
+          <p class="text-xs theme-text-muted">Paste multiple students directly from Excel, Google Sheets (tab-separated), or CSV (comma-separated). One user per line: <code class="theme-code px-1 rounded">email, student_id, name, group_name, role</code> (group &amp; role are optional).</p>
+        </div>
+        <div class="flex items-center gap-3 flex-wrap">
+          <label class="text-xs theme-text-muted flex items-center gap-1.5">
+            Default Class:
+            <select id="bulk-default-group" class="theme-input border rounded px-2.5 py-1.5 text-xs focus:outline-none">
+              <option value="Default">Default</option>
+            </select>
+          </label>
+          <label class="text-xs theme-text-muted flex items-center gap-1.5">
+            Default Role:
+            <select id="bulk-default-role" class="theme-input border rounded px-2.5 py-1.5 text-xs focus:outline-none">
+              <option value="student">Student</option>
+              <option value="teacher">Instructor</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="bulk-users-input" rows="5" placeholder="s202601@cswcss.edu.hk, 4A01, Chan Tai Man, 4A, student&#10;s202602@cswcss.edu.hk, 4A02, Lee Siu Ming"
+          class="w-full theme-code border rounded-lg p-3 text-xs code-font focus:outline-none"></textarea>
+        <div class="flex items-center gap-3 flex-wrap">
+          <button onclick="bulkImportUsers()" id="btn-bulk-import" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-5 py-2 rounded-lg transition">
+            Import All Users
+          </button>
+          <span id="bulk-import-msg" class="text-xs theme-text-muted"></span>
+        </div>
+      </div>
+
       <!-- Roster Table -->
       <div class="theme-surface border rounded-xl p-6">
-        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
-          <h3 class="text-lg font-bold theme-text-primary">Authorized Class Roster</h3>
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <h3 class="text-lg font-bold theme-text-primary">Authorized Class Roster</h3>
+            <button id="btn-bulk-delete-users" onclick="bulkDeleteUsers()" class="hidden px-3 py-1.5 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded transition">
+              Delete Selected (0)
+            </button>
+          </div>
           <button onclick="loadClassManager()" class="px-3 py-1.5 text-xs font-medium theme-input border rounded hover:opacity-80 transition">Refresh Roster</button>
         </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <input id="roster-search" oninput="renderRosterTable()" type="text" placeholder="Search ID, Name, or Email..."
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none" />
+          <select id="roster-filter-group" onchange="renderRosterTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Classes / Groups</option>
+          </select>
+          <select id="roster-filter-role" onchange="renderRosterTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Roles</option>
+            <option value="student">Student</option>
+            <option value="teacher">Instructor</option>
+          </select>
+          <select id="roster-sort-by" onchange="renderRosterTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="group_id_asc">Sort: Group &amp; ID (A–Z)</option>
+            <option value="id_asc">Sort: Student ID (A–Z)</option>
+            <option value="id_desc">Sort: Student ID (Z–A)</option>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="email_asc">Sort: Email (A–Z)</option>
+          </select>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="theme-text-muted border-b theme-border theme-input">
               <tr>
+                <th class="p-2.5 w-8">
+                  <input type="checkbox" id="select-all-users" onchange="toggleSelectAllUsers(this.checked)" />
+                </th>
                 <th class="p-2.5">Student ID</th>
                 <th class="p-2.5">Name</th>
                 <th class="p-2.5">Email</th>
@@ -563,6 +626,7 @@
     let allUsers = [];
     let allClasses = [];
     let selectedSubIds = new Set();
+    let selectedUserEmails = new Set();
     let pyodide = null;
     let SQL = null;
     let modalCodeCache = '';
@@ -1172,7 +1236,7 @@ __out = io.StringIO()
 sys.stdout = __out
 
 def __silent_input(prompt=''):
-    return sys.stdin.readline().rstrip('\\n')
+    return sys.stdin.readline().rstrip('\n')
 
 builtins.input = __silent_input
 exec(__user_code, {})
@@ -1540,7 +1604,7 @@ __out.getvalue()
       renderDashboard();
     }
 
-    // 11. Manage Classes & Users
+    // 11. Manage Classes & Users (with Bulk Import, Filter, Sort, Multi-Select Delete)
     async function loadClassManager() {
       await loadClasses();
       renderClassesUI();
@@ -1548,23 +1612,189 @@ __out.getvalue()
       const { data, error } = await sb.from('allowed_users').select('*').order('group_name', { ascending: true }).order('student_id', { ascending: true });
       if (error) return alert('Failed to load users: ' + error.message);
       allUsers = data || [];
+      selectedUserEmails.clear();
+      updateBulkDeleteUsersBtn();
 
+      const groupSet = new Set(allClasses);
+      allUsers.forEach(u => { if (u.group_name) groupSet.add(u.group_name); });
+      const rfGrp = document.getElementById('roster-filter-group');
+      if (rfGrp) {
+        const prev = rfGrp.value;
+        rfGrp.innerHTML = '<option value="">All Classes / Groups</option>' +
+          Array.from(groupSet).sort().map(g => `<option value="${g}">${g}</option>`).join('');
+        if (Array.from(groupSet).includes(prev)) rfGrp.value = prev;
+      }
+
+      renderRosterTable();
+    }
+
+    function getFilteredUsers() {
+      const search = (document.getElementById('roster-search')?.value || '').trim().toLowerCase();
+      const group = document.getElementById('roster-filter-group')?.value || '';
+      const role = document.getElementById('roster-filter-role')?.value || '';
+      const sortBy = document.getElementById('roster-sort-by')?.value || 'group_id_asc';
+
+      let rows = allUsers.filter(u => {
+        if (group && (u.group_name || 'Default') !== group) return false;
+        if (role && (u.role || 'student') !== role) return false;
+        if (search) {
+          const hay = `${u.student_id || ''} ${u.name || ''} ${u.email || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === 'group_id_asc') {
+          const gCmp = (a.group_name || 'Default').localeCompare(b.group_name || 'Default');
+          return gCmp !== 0 ? gCmp : (a.student_id || '').localeCompare(b.student_id || '');
+        }
+        if (sortBy === 'id_asc') return (a.student_id || '').localeCompare(b.student_id || '');
+        if (sortBy === 'id_desc') return (b.student_id || '').localeCompare(a.student_id || '');
+        if (sortBy === 'name_asc') return (a.name || '').localeCompare(b.name || '');
+        if (sortBy === 'email_asc') return (a.email || '').localeCompare(b.email || '');
+        return 0;
+      });
+      return rows;
+    }
+
+    function renderRosterTable() {
+      const rows = getFilteredUsers();
       const tbody = document.getElementById('users-tbody');
-      tbody.innerHTML = allUsers.map(u => `
-        <tr>
-          <td class="p-2.5 font-medium">${u.student_id || ''}</td>
-          <td class="p-2.5">${u.name || ''}</td>
-          <td class="p-2.5 theme-text-muted">${u.email}</td>
-          <td class="p-2.5">
-            <span class="px-2 py-0.5 rounded border theme-border theme-input text-[11px]">${u.group_name || 'Default'}</span>
-          </td>
-          <td class="p-2.5">${u.role === 'teacher' ? 'Instructor' : 'Student'}</td>
-          <td class="p-2.5 flex items-center gap-3">
-            <button onclick='fillUserForm(${JSON.stringify(u)})' class="theme-accent hover:underline">Edit</button>
-            ${u.email !== currentUser.email ? `<button onclick="deleteUser('${u.email}')" class="text-rose-500 hover:underline">Remove</button>` : ''}
-          </td>
-        </tr>
-      `).join('');
+      const selectAllBox = document.getElementById('select-all-users');
+      if (!tbody) return;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center theme-text-muted">No matching users found.</td></tr>';
+        if (selectAllBox) selectAllBox.checked = false;
+        updateBulkDeleteUsersBtn();
+        return;
+      }
+
+      tbody.innerHTML = rows.map(u => {
+        const isSelf = u.email === currentUser.email;
+        const checked = selectedUserEmails.has(u.email) ? 'checked' : '';
+        const escapedEmail = u.email.replace(/'/g, "\\'");
+        return `
+          <tr>
+            <td class="p-2.5">
+              ${isSelf ? '' : `<input type="checkbox" ${checked} onchange="toggleUserSelection('${escapedEmail}', this.checked)" />`}
+            </td>
+            <td class="p-2.5 font-medium">${u.student_id || ''}</td>
+            <td class="p-2.5">${u.name || ''}</td>
+            <td class="p-2.5 theme-text-muted">${u.email}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded border theme-border theme-input text-[11px]">${u.group_name || 'Default'}</span>
+            </td>
+            <td class="p-2.5">${u.role === 'teacher' ? 'Instructor' : 'Student'}</td>
+            <td class="p-2.5 flex items-center gap-3">
+              <button onclick='fillUserForm(${JSON.stringify(u)})' class="theme-accent hover:underline">Edit</button>
+              ${isSelf ? '' : `<button onclick="deleteUser('${escapedEmail}')" class="text-rose-500 hover:underline">Remove</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const selectable = rows.filter(u => u.email !== currentUser.email);
+      if (selectAllBox) selectAllBox.checked = selectable.length > 0 && selectable.every(u => selectedUserEmails.has(u.email));
+      updateBulkDeleteUsersBtn();
+    }
+
+    function toggleUserSelection(email, isChecked) {
+      if (isChecked) selectedUserEmails.add(email);
+      else selectedUserEmails.delete(email);
+      const selectable = getFilteredUsers().filter(u => u.email !== currentUser.email);
+      const selectAllBox = document.getElementById('select-all-users');
+      if (selectAllBox) selectAllBox.checked = selectable.length > 0 && selectable.every(u => selectedUserEmails.has(u.email));
+      updateBulkDeleteUsersBtn();
+    }
+
+    function toggleSelectAllUsers(isChecked) {
+      const selectable = getFilteredUsers().filter(u => u.email !== currentUser.email);
+      selectable.forEach(u => {
+        if (isChecked) selectedUserEmails.add(u.email);
+        else selectedUserEmails.delete(u.email);
+      });
+      renderRosterTable();
+    }
+
+    function updateBulkDeleteUsersBtn() {
+      const btn = document.getElementById('btn-bulk-delete-users');
+      if (!btn) return;
+      const count = selectedUserEmails.size;
+      if (count > 0) {
+        btn.classList.remove('hidden');
+        btn.textContent = `Delete Selected (${count})`;
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    async function bulkDeleteUsers() {
+      const emails = Array.from(selectedUserEmails).filter(e => e !== currentUser.email);
+      if (emails.length === 0) return;
+      if (!confirm(`Remove ${emails.length} selected user(s) from the authorized whitelist?`)) return;
+      const { error } = await sb.from('allowed_users').delete().in('email', emails);
+      if (error) return alert('Failed to remove selected users: ' + error.message);
+      allUsers = allUsers.filter(u => !selectedUserEmails.has(u.email));
+      selectedUserEmails.clear();
+      renderRosterTable();
+    }
+
+    async function bulkImportUsers() {
+      const raw = document.getElementById('bulk-users-input').value.trim();
+      const defaultGroup = document.getElementById('bulk-default-group').value || 'Default';
+      const defaultRole = document.getElementById('bulk-default-role').value || 'student';
+      const msgEl = document.getElementById('bulk-import-msg');
+      const btn = document.getElementById('btn-bulk-import');
+
+      if (!raw) return alert('Please paste at least one user line.');
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l);
+      const records = [];
+      const newClasses = new Set();
+
+      for (let i = 0; i < lines.length; i++) {
+        // Support both tab-separated (Excel/Sheets paste) and comma-separated (CSV)
+        const parts = (lines[i].includes('\t') ? lines[i].split('\t') : lines[i].split(',')).map(p => p.trim());
+        if (parts.length < 3) continue;
+        const email = parts[0].toLowerCase();
+        // Skip header row if pasted
+        if (email === 'email' || !email.includes('@')) continue;
+
+        const student_id = parts[1];
+        const name = parts[2];
+        const group_name = parts[3] || defaultGroup;
+        const rawRole = (parts[4] || defaultRole).toLowerCase();
+        const role = (rawRole === 'teacher' || rawRole === 'instructor') ? 'teacher' : 'student';
+
+        if (!allClasses.includes(group_name)) newClasses.add(group_name);
+        records.push({ email, student_id, name, group_name, role });
+      }
+
+      if (records.length === 0) {
+        return alert('No valid user rows found. Expected format: email, student_id, name, [group_name], [role]');
+      }
+
+      btn.disabled = true;
+      msgEl.textContent = `Importing ${records.length} user(s)...`;
+
+      // Auto-create any new classes referenced in the import
+      for (const clsName of newClasses) {
+        await sb.from('classes').upsert({ name: clsName }, { onConflict: 'name' });
+      }
+
+      const { error } = await sb.from('allowed_users').upsert(records, { onConflict: 'email' });
+      btn.disabled = false;
+
+      if (error) {
+        msgEl.textContent = 'Import failed: ' + error.message;
+        return;
+      }
+
+      document.getElementById('bulk-users-input').value = '';
+      msgEl.textContent = `Successfully imported / updated ${records.length} user(s)!`;
+      await loadClassManager();
     }
 
     function renderClassesUI() {
@@ -1580,6 +1810,13 @@ __out.getvalue()
       const prev = usrGroupSel.value;
       usrGroupSel.innerHTML = allClasses.map(c => `<option value="${c}">${c}</option>`).join('');
       if (allClasses.includes(prev)) usrGroupSel.value = prev;
+
+      const bulkGroupSel = document.getElementById('bulk-default-group');
+      if (bulkGroupSel) {
+        const bPrev = bulkGroupSel.value;
+        bulkGroupSel.innerHTML = allClasses.map(c => `<option value="${c}">${c}</option>`).join('');
+        if (allClasses.includes(bPrev)) bulkGroupSel.value = bPrev;
+      }
     }
 
     async function createClass() {
