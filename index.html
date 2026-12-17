@@ -692,6 +692,7 @@
     let visibleProblems = [];
     let currentProblem = null;
     let allSubmissions = [];
+    let myHistoryRows = [];
     let allUsers = [];
     let allClasses = [];
     let selectedSubIds = new Set();
@@ -809,13 +810,13 @@
       const container = document.getElementById('prob-class-chips');
       if (container) {
         container.innerHTML = options.map(c =>
-          `<button type="button" onclick="toggleGroupInInput('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-input hover:opacity-80 transition">+ ${c}</button>`
+          `<button type="button" onclick="toggleGroupInInput(decodeURIComponent('${jsArg(c)}'))" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-input hover:opacity-80 transition">+ ${escapeText(c)}</button>`
         ).join('');
       }
       const bulkContainer = document.getElementById('bulk-prob-class-chips');
       if (bulkContainer) {
         bulkContainer.innerHTML = options.map(c =>
-          `<button type="button" onclick="toggleBulkProbGroupChip('${c.replace(/'/g, "\\'")}')" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-surface hover:opacity-80 transition">+ ${c}</button>`
+          `<button type="button" onclick="toggleBulkProbGroupChip(decodeURIComponent('${jsArg(c)}'))" class="text-[11px] px-2 py-0.5 rounded border theme-border theme-surface hover:opacity-80 transition">+ ${escapeText(c)}</button>`
         ).join('');
       }
     }
@@ -861,7 +862,7 @@
       await loadClasses();
       const sel = document.getElementById('preview-group-select');
       sel.innerHTML = ['ALL', ...allClasses].map(g =>
-        `<option value="${g}">${g === 'ALL' ? 'All Problems' : 'Group: ' + g}</option>`
+        `<option value="${escapeText(g)}">${g === 'ALL' ? 'All Problems' : 'Group: ' + escapeText(g)}</option>`
       ).join('');
       sel.value = previewGroup;
       applyProblemFilter();
@@ -942,7 +943,7 @@
 
       const prevId = currentProblem?.id;
       sel.innerHTML = visibleProblems.map((p, idx) =>
-        `<option value="${idx}">#${p.id} [${p.language.toUpperCase()}] ${p.title}</option>`
+        `<option value="${idx}">#${p.id} [${escapeText(p.language.toUpperCase())}] ${escapeText(p.title)}</option>`
       ).join('');
       const matchIdx = visibleProblems.findIndex(p => p.id === prevId);
       if (matchIdx >= 0) sel.value = String(matchIdx);
@@ -996,7 +997,22 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeText(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function jsArg(val) {
+      return encodeURIComponent(String(val ?? ''));
     }
 
     function renderSqlSchemaTables(setupSql) {
@@ -1017,13 +1033,13 @@
         }
 
         const htmlParts = tablesRes[0].values.map(([tableName]) => {
-          const infoRes = db.exec(`PRAGMA table_info("${tableName}");`);
+          const infoRes = db.exec(`PRAGMA table_info("${String(tableName).replace(/"/g, '""')}");`);
           const colTypes = {};
           if (infoRes.length) {
             infoRes[0].values.forEach(row => { colTypes[row[1]] = row[2] || ''; });
           }
 
-          const dataRes = db.exec(`SELECT * FROM "${tableName}";`);
+          const dataRes = db.exec(`SELECT * FROM "${String(tableName).replace(/"/g, '""')}";`);
           const columns = dataRes.length ? dataRes[0].columns : (infoRes.length ? infoRes[0].values.map(r => r[1]) : []);
           const rows = dataRes.length ? dataRes[0].values : [];
 
@@ -1210,10 +1226,10 @@
               <input type="checkbox" ${checked} onchange="toggleProbSelection(${p.id}, this.checked)" />
             </td>
             <td class="p-2.5 font-medium">#${p.id}</td>
-            <td class="p-2.5 font-medium">${p.title}</td>
-            <td class="p-2.5 uppercase theme-text-muted">${p.language}</td>
-            <td class="p-2.5 theme-text-muted">${p.time_limit_ms || 2000} ms</td>
-            <td class="p-2.5 theme-text-muted">${p.assigned_groups || 'ALL'}</td>
+            <td class="p-2.5 font-medium">${escapeText(p.title)}</td>
+            <td class="p-2.5 uppercase theme-text-muted">${escapeText(p.language)}</td>
+            <td class="p-2.5 theme-text-muted">${Number(p.time_limit_ms) || 2000} ms</td>
+            <td class="p-2.5 theme-text-muted">${escapeText(p.assigned_groups || 'ALL')}</td>
             <td class="p-2.5 flex items-center gap-3">
               <button onclick="editProblemById(${p.id})" class="theme-accent hover:underline">Edit</button>
               <button onclick="deleteProblem(${p.id})" class="text-rose-500 hover:underline">Delete</button>
@@ -1384,9 +1400,9 @@
       }
 
       document.getElementById('panel-result').innerHTML = `
-        <div class="font-bold text-base ${color} mb-1">${label}</div>
+        <div class="font-bold text-base ${color} mb-1">${escapeText(label)}</div>
         <div class="text-xs theme-text-muted mb-2">Execution Time: ${execTime} ms / Limit: ${timeLimit} ms (Saved to cloud history)</div>
-        <pre class="theme-code border p-3 rounded text-xs whitespace-pre-wrap">${detail}</pre>
+        <pre class="theme-code border p-3 rounded text-xs whitespace-pre-wrap">${escapeText(detail)}</pre>
       `;
 
       await loadMyHistory();
@@ -1523,8 +1539,9 @@ __out.getvalue()
         .eq('problem_id', currentProblem.id)
         .order('created_at', { ascending: false });
 
+      myHistoryRows = data || [];
       const tbody = document.getElementById('history-tbody');
-      if (!data || data.length === 0) {
+      if (myHistoryRows.length === 0) {
         tbody.innerHTML = '<tr><td colspan="4" class="py-3 theme-text-muted">No submissions found for this problem.</td></tr>';
         return;
       }
@@ -1539,7 +1556,7 @@ __out.getvalue()
             <td class="py-2 ${badge}">${row.status}</td>
             <td class="py-2 theme-text-muted">${row.exec_time_ms} / ${tl} ms</td>
             <td class="py-2">
-              <button onclick='openCodeModal(${JSON.stringify(row)})' class="theme-accent hover:underline">View / Restore</button>
+              <button onclick="openSubmissionById(${row.id}, 'my')" class="theme-accent hover:underline">View / Restore</button>
             </td>
           </tr>
         `;
@@ -1584,7 +1601,7 @@ __out.getvalue()
       allUsers.forEach(u => getUserGroups(u).forEach(g => groupSet.add(g)));
       const sortedGroups = Array.from(groupSet).sort();
       const grpOptions = '<option value="">All Classes / Groups</option>' +
-        sortedGroups.map(g => `<option value="${g}">${g}</option>`).join('');
+        sortedGroups.map(g => `<option value="${escapeText(g)}">${escapeText(g)}</option>`).join('');
 
       const grpSel = document.getElementById('filter-group');
       const prevGrp = grpSel.value;
@@ -1600,7 +1617,7 @@ __out.getvalue()
       const probSel = document.getElementById('filter-problem');
       const prevProb = probSel.value;
       probSel.innerHTML = '<option value="">All Problems</option>' +
-        allProblems.map(p => `<option value="${p.id}">#${p.id} ${p.title}</option>`).join('');
+        allProblems.map(p => `<option value="${p.id}">#${p.id} ${escapeText(p.title)}</option>`).join('');
       probSel.value = prevProb;
 
       renderDashboard();
@@ -1659,7 +1676,7 @@ __out.getvalue()
           `<span class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted">${escapeHtml(g)}</span>`
         ).join('');
         return `
-          <button type="button" onclick="openStudentModal('${escapedEmail}')"
+          <button type="button" onclick="openStudentModal(decodeURIComponent('${jsArg(st.email)}'))"
             class="text-left theme-input border hover:border-sky-500/70 rounded-lg p-3 flex flex-col gap-1.5 transition cursor-pointer">
             <div class="flex items-start justify-between gap-2 w-full">
               <span class="font-bold text-xs theme-text-primary">${escapeHtml(st.student_id)} ${escapeHtml(st.name)}</span>
@@ -1727,7 +1744,7 @@ __out.getvalue()
               <td class="p-2.5 theme-text-muted">${r.exec_time_ms ?? 0} ms</td>
               <td class="p-2.5 theme-text-muted">${timeStr}</td>
               <td class="p-2.5">
-                <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View</button>
+                <button onclick="openSubmissionById(${r.id}, 'all')" class="theme-accent hover:underline">View</button>
               </td>
             </tr>
           `;
@@ -1795,15 +1812,15 @@ __out.getvalue()
             <td class="p-2.5">
               <input type="checkbox" ${checked} onchange="toggleSubSelection(${r.id}, this.checked)" />
             </td>
-            <td class="p-2.5">${r.allowed_users?.student_id || ''}</td>
-            <td class="p-2.5 font-medium">${r.allowed_users?.name || r.user_email}</td>
-            <td class="p-2.5 theme-text-muted">${r.allowed_users?.group_name || 'Default'}</td>
-            <td class="p-2.5">[${r.problems?.language?.toUpperCase() || ''}] ${r.problems?.title || ''}</td>
-            <td class="p-2.5 ${badge}">${r.status}</td>
+            <td class="p-2.5">${escapeText(r.allowed_users?.student_id || '')}</td>
+            <td class="p-2.5 font-medium">${escapeText(r.allowed_users?.name || r.user_email)}</td>
+            <td class="p-2.5 theme-text-muted">${escapeText(r.allowed_users?.group_name || 'Default')}</td>
+            <td class="p-2.5">[${escapeText(r.problems?.language?.toUpperCase() || '')}] ${escapeText(r.problems?.title || '')}</td>
+            <td class="p-2.5 ${badge}">${escapeText(r.status)}</td>
             <td class="p-2.5 ${overLimit ? 'text-amber-500 font-semibold' : 'theme-text-muted'}">${r.exec_time_ms ?? 0} / ${limitMs} ms</td>
             <td class="p-2.5 theme-text-muted">${timeStr}</td>
             <td class="p-2.5 flex items-center gap-3">
-              <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View</button>
+              <button onclick="openSubmissionById(${r.id}, 'all')" class="theme-accent hover:underline">View</button>
               <button onclick="deleteSubmission(${r.id})" class="text-rose-500 hover:underline">Delete</button>
             </td>
           </tr>
@@ -1882,7 +1899,7 @@ __out.getvalue()
       if (rfGrp) {
         const prev = rfGrp.value;
         rfGrp.innerHTML = '<option value="">All Classes / Groups</option>' +
-          Array.from(groupSet).sort().map(g => `<option value="${g}">${g}</option>`).join('');
+          Array.from(groupSet).sort().map(g => `<option value="${escapeText(g)}">${escapeText(g)}</option>`).join('');
         if (Array.from(groupSet).includes(prev)) rfGrp.value = prev;
       }
 
@@ -1939,18 +1956,18 @@ __out.getvalue()
         return `
           <tr>
             <td class="p-2.5">
-              ${isSelf ? '' : `<input type="checkbox" ${checked} onchange="toggleUserSelection('${escapedEmail}', this.checked)" />`}
+              ${isSelf ? '' : `<input type="checkbox" ${checked} onchange="toggleUserSelection(decodeURIComponent('${jsArg(u.email)}'), this.checked)" />`}
             </td>
-            <td class="p-2.5 font-medium">${u.student_id || ''}</td>
-            <td class="p-2.5">${u.name || ''}</td>
-            <td class="p-2.5 theme-text-muted">${u.email}</td>
+            <td class="p-2.5 font-medium">${escapeText(u.student_id || '')}</td>
+            <td class="p-2.5">${escapeText(u.name || '')}</td>
+            <td class="p-2.5 theme-text-muted">${escapeText(u.email)}</td>
             <td class="p-2.5">
-              <span class="px-2 py-0.5 rounded border theme-border theme-input text-[11px]">${u.group_name || 'Default'}</span>
+              <span class="px-2 py-0.5 rounded border theme-border theme-input text-[11px]">${escapeText(u.group_name || 'Default')}</span>
             </td>
             <td class="p-2.5">${u.role === 'teacher' ? 'Instructor' : 'Student'}</td>
             <td class="p-2.5 flex items-center gap-3">
-              <button onclick='fillUserForm(${JSON.stringify(u)})' class="theme-accent hover:underline">Edit</button>
-              ${isSelf ? '' : `<button onclick="deleteUser('${escapedEmail}')" class="text-rose-500 hover:underline">Remove</button>`}
+              <button onclick="editUserByEmail(decodeURIComponent('${jsArg(u.email)}'))" class="theme-accent hover:underline">Edit</button>
+              ${isSelf ? '' : `<button onclick="deleteUser(decodeURIComponent('${jsArg(u.email)}'))" class="text-rose-500 hover:underline">Remove</button>`}
             </td>
           </tr>
         `;
@@ -2062,8 +2079,8 @@ __out.getvalue()
       const chips = document.getElementById('classes-list-chips');
       chips.innerHTML = allClasses.map(c => `
         <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full border theme-border theme-input text-xs font-medium">
-          <span>${c}</span>
-          ${c !== 'Default' ? `<button onclick="deleteClass('${c.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-400 font-bold" title="Delete Class">×</button>` : ''}
+          <span>${escapeText(c)}</span>
+          ${c !== 'Default' ? `<button onclick="deleteClass(decodeURIComponent('${jsArg(c)}'))" class="text-rose-500 hover:text-rose-400 font-bold" title="Delete Class">×</button>` : ''}
         </span>
       `).join('');
 
@@ -2077,7 +2094,7 @@ __out.getvalue()
       const bulkGroupSel = document.getElementById('bulk-default-group');
       if (bulkGroupSel) {
         const bPrev = bulkGroupSel.value;
-        bulkGroupSel.innerHTML = allClasses.map(c => `<option value="${c}">${c}</option>`).join('');
+        bulkGroupSel.innerHTML = allClasses.map(c => `<option value="${escapeText(c)}">${escapeText(c)}</option>`).join('');
         if (allClasses.includes(bPrev)) bulkGroupSel.value = bPrev;
       }
     }
@@ -2155,6 +2172,17 @@ __out.getvalue()
       document.getElementById('panel-history').classList.toggle('hidden', tab !== 'history');
       document.getElementById('tab-result').className = tab === 'result' ? 'text-sm font-semibold theme-accent' : 'text-sm font-semibold theme-text-muted hover:opacity-80 transition';
       document.getElementById('tab-history').className = tab === 'history' ? 'text-sm font-semibold theme-accent' : 'text-sm font-semibold theme-text-muted hover:opacity-80 transition';
+    }
+
+    function openSubmissionById(id, source) {
+      const list = source === 'my' ? myHistoryRows : allSubmissions;
+      const row = list.find(x => x.id === id);
+      if (row) openCodeModal(row);
+    }
+
+    function editUserByEmail(email) {
+      const u = allUsers.find(x => x.email === email);
+      if (u) fillUserForm(u);
     }
 
     function openCodeModal(row) {
