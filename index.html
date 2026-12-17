@@ -1147,7 +1147,7 @@ __out = io.StringIO()
 sys.stdout = __out
 
 def __silent_input(prompt=''):
-    return sys.stdin.readline().rstrip('\n')
+    return sys.stdin.readline().rstrip('\\n')
 
 builtins.input = __silent_input
 exec(__user_code, {})
