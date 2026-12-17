@@ -969,6 +969,30 @@
         }
       }
 
+      let expectedSqlRows = null;
+      if (lang === 'sql') {
+        const setupSql = document.getElementById('new-sql-setup').value;
+        const solSql = document.getElementById('new-sql-sol').value;
+        const strictOrder = document.getElementById('new-sql-order').checked;
+        if (!SQL) return alert('SQL engine is not ready yet. Please wait a moment.');
+        const db = new SQL.Database();
+        try {
+          db.run(setupSql);
+          const res = db.exec(solSql);
+          if (res.length > 0) {
+            let rows = res[0].values;
+            if (!strictOrder) rows = [...rows].sort();
+            expectedSqlRows = rows;
+          } else {
+            expectedSqlRows = [];
+          }
+        } catch (e) {
+          db.close();
+          return alert('Error in Setup SQL or Reference Solution: ' + e.message);
+        }
+        db.close();
+      }
+
       const payload = {
         title: title,
         language: lang,
@@ -979,7 +1003,8 @@
         test_cases: parsedCases,
         setup_sql: lang === 'sql' ? document.getElementById('new-sql-setup').value : null,
         solution_sql: lang === 'sql' ? document.getElementById('new-sql-sol').value : null,
-        strict_order: lang === 'sql' ? document.getElementById('new-sql-order').checked : false
+        strict_order: lang === 'sql' ? document.getElementById('new-sql-order').checked : false,
+        expected_sql_rows: expectedSqlRows
       };
 
       let error;
