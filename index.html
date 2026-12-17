@@ -226,9 +226,15 @@
           </div>
           <h2 id="prob-title" class="text-xl font-bold theme-text-primary"></h2>
           <div id="prob-desc" class="theme-text-secondary text-sm whitespace-pre-line leading-relaxed"></div>
-          <div id="prob-schema-box" class="hidden">
-            <h3 class="text-xs font-semibold theme-text-muted uppercase tracking-wide mb-1">Database Schema &amp; Sample Data (SQL-92)</h3>
-            <pre id="prob-schema" class="theme-code border p-3 rounded-lg text-xs overflow-x-auto code-font"></pre>
+          <div id="prob-schema-box" class="hidden space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold theme-text-muted uppercase tracking-wide">Database Schema &amp; Sample Data (SQL-92)</h3>
+              <button type="button" onclick="toggleRawSql()" id="btn-toggle-raw-sql" class="text-[11px] theme-accent hover:underline">
+                Show Raw SQL
+              </button>
+            </div>
+            <div id="prob-schema-tables" class="space-y-3"></div>
+            <pre id="prob-schema" class="hidden theme-code border p-3 rounded-lg text-xs overflow-x-auto code-font"></pre>
           </div>
         </div>
       </div>
@@ -593,6 +599,9 @@
         const badge = document.getElementById('engine-status');
         badge.textContent = 'Engines Ready (Python 3 & SQL-92)';
         badge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-600 font-medium';
+        if (currentProblem && currentProblem.language === 'sql') {
+          renderSqlSchemaTables(currentProblem.setup_sql || '');
+        }
       } catch (e) {
         document.getElementById('engine-status').textContent = 'Engine initialization failed. Please refresh.';
       }
@@ -786,10 +795,95 @@
       if (currentProblem.language === 'sql') {
         document.getElementById('prob-schema-box').classList.remove('hidden');
         document.getElementById('prob-schema').textContent = currentProblem.setup_sql || '';
+        document.getElementById('prob-schema').classList.add('hidden');
+        const toggleBtn = document.getElementById('btn-toggle-raw-sql');
+        if (toggleBtn) toggleBtn.textContent = 'Show Raw SQL';
+        renderSqlSchemaTables(currentProblem.setup_sql || '');
       } else {
         document.getElementById('prob-schema-box').classList.add('hidden');
       }
       loadMyHistory();
+    }
+
+
+    function toggleRawSql() {
+      const pre = document.getElementById('prob-schema');
+      const btn = document.getElementById('btn-toggle-raw-sql');
+      const isHidden = pre.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Show Raw SQL' : 'Hide Raw SQL';
+    }
+
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '<span class="italic theme-text-muted">NULL</span>';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderSqlSchemaTables(setupSql) {
+      const container = document.getElementById('prob-schema-tables');
+      if (!container) return;
+      if (!SQL || !setupSql.trim()) {
+        container.innerHTML = '<p class="text-xs theme-text-muted">Loading table preview...</p>';
+        return;
+      }
+
+      const db = new SQL.Database();
+      try {
+        db.run(setupSql);
+        const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;");
+        if (!tablesRes.length || !tablesRes[0].values.length) {
+          container.innerHTML = '<p class="text-xs theme-text-muted">No tables found in setup SQL.</p>';
+          return;
+        }
+
+        const htmlParts = tablesRes[0].values.map(([tableName]) => {
+          const infoRes = db.exec(`PRAGMA table_info("${tableName}");`);
+          const colTypes = {};
+          if (infoRes.length) {
+            infoRes[0].values.forEach(row => { colTypes[row[1]] = row[2] || ''; });
+          }
+
+          const dataRes = db.exec(`SELECT * FROM "${tableName}";`);
+          const columns = dataRes.length ? dataRes[0].columns : (infoRes.length ? infoRes[0].values.map(r => r[1]) : []);
+          const rows = dataRes.length ? dataRes[0].values : [];
+
+          const thead = columns.map(col =>
+            `<th class="px-2.5 py-1.5 font-semibold whitespace-nowrap">${escapeHtml(col)}${colTypes[col] ? ` <span class="font-normal opacity-60">(${escapeHtml(colTypes[col])})</span>` : ''}</th>`
+          ).join('');
+
+          const tbody = rows.length
+            ? rows.map(r => `<tr>${r.map(v => `<td class="px-2.5 py-1.5 whitespace-nowrap">${escapeHtml(v)}</td>`).join('')}</tr>`).join('')
+            : `<tr><td colspan="${columns.length || 1}" class="px-2.5 py-2 theme-text-muted italic">No sample rows</td></tr>`;
+
+          return `
+            <div class="theme-input border rounded-lg overflow-hidden">
+              <div class="px-3 py-1.5 border-b theme-border flex items-center justify-between">
+                <span class="text-xs font-bold theme-accent">Table: ${escapeHtml(tableName)}</span>
+                <span class="text-[11px] theme-text-muted">${rows.length} row(s)</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="theme-text-muted border-b theme-border">
+                    <tr>${thead}</tr>
+                  </thead>
+                  <tbody class="divide-y theme-divide">
+                    ${tbody}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        });
+
+        container.innerHTML = htmlParts.join('');
+      } catch (e) {
+        container.innerHTML = `<p class="text-xs text-rose-500">Table preview error: ${escapeHtml(e.message)}</p>`;
+      } finally {
+        db.close();
+      }
     }
 
     function resetStarterCode() {
