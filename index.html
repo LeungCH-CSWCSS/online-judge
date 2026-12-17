@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>班級程式線上評測系統 (Python 3 & SQL-92)</title>
+  <title>Online Judge System | Python 3 &amp; SQL-92</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -17,81 +17,108 @@
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
 
-  <!-- ================= 登入畫面 ================= -->
+  <!-- ================= Authentication Screen ================= -->
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4">
     <div class="bg-slate-800 border border-slate-700 rounded-xl p-8 max-w-md w-full shadow-2xl">
-      <h1 class="text-2xl font-bold text-sky-400 mb-2">班級程式線上評測系統</h1>
-      <p class="text-slate-400 text-sm mb-6">支援 Python 3 與 SQL-92 自動批改與雲端歷程追蹤</p>
+      <div class="mb-6">
+        <span class="inline-block text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">
+          CSWCSS Computer Studies
+        </span>
+        <h1 class="text-2xl font-bold text-slate-100 mb-2">Online Judge System</h1>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Automated grading and submission tracking for Python 3 and SQL-92 coursework.
+        </p>
+      </div>
 
-      <button
-        onclick="loginWithGoogle()"
-        class="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-3 px-4 rounded-lg border border-gray-300 shadow transition"
-      >
-        <svg class="w-5 h-5" viewBox="0 0 24 24">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-        </svg>
-        使用學校 Google 帳號登入
-      </button>
+      <!-- Session Verification State (Prevents Login Flash on Redirect) -->
+      <div id="auth-loading" class="text-center py-4 text-slate-300 text-sm">
+        Verifying authentication session...
+      </div>
+
+      <!-- Google Sign-In Container (Shown Only When Unauthenticated) -->
+      <div id="auth-btn-box" class="hidden">
+        <button
+          onclick="loginWithGoogle()"
+          class="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-100 text-gray-800 font-semibold py-3 px-4 rounded-lg border border-gray-300 shadow transition"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          Sign in with School Google Account
+        </button>
+        <p class="text-xs text-slate-500 mt-4 text-center">
+          Access is restricted to authorized class accounts only.
+        </p>
+      </div>
+
       <p id="login-msg" class="text-rose-400 text-sm mt-4 text-center"></p>
     </div>
   </div>
 
-  <!-- ================= 主系統畫面 ================= -->
+  <!-- ================= Main Application Screen ================= -->
   <div id="app-screen" class="hidden flex-1 flex flex-col">
-    <!-- 頂部導覽列 -->
+    <!-- Top Navigation Bar -->
     <header class="bg-slate-800 border-b border-slate-700 px-6 py-3 flex items-center justify-between">
       <div class="flex items-center gap-4">
-        <span class="font-bold text-lg text-sky-400">Online Judge</span>
+        <span class="font-bold text-lg text-sky-400 tracking-tight">Online Judge</span>
         <span id="engine-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300">
-          ⏳ 正在載入 Python 3 & SQL 引擎...
+          Initializing Python 3 &amp; SQL-92 Engines...
         </span>
       </div>
       <div class="flex items-center gap-3">
         <span id="user-badge" class="text-sm text-slate-300"></span>
-        <!-- 教師專用切換按鈕 -->
+        <!-- Instructor Navigation -->
         <div id="teacher-nav" class="hidden flex items-center gap-2">
-          <button onclick="switchView('solve')" class="px-3 py-1.5 text-xs rounded bg-slate-700 hover:bg-slate-600">學生作答視角</button>
-          <button onclick="switchView('teacher-add')" class="px-3 py-1.5 text-xs rounded bg-indigo-600 hover:bg-indigo-500">➕ 新增題目</button>
-          <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs rounded bg-emerald-600 hover:bg-emerald-500">📊 全班成績看板</button>
+          <button onclick="switchView('solve')" class="px-3 py-1.5 text-xs font-medium rounded bg-slate-700 hover:bg-slate-600 transition">
+            Student View
+          </button>
+          <button onclick="switchView('teacher-add')" class="px-3 py-1.5 text-xs font-medium rounded bg-indigo-600 hover:bg-indigo-500 transition">
+            Create Problem
+          </button>
+          <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 transition">
+            Class Dashboard
+          </button>
         </div>
-        <button onclick="logout()" class="text-xs text-slate-400 hover:text-rose-400 ml-2">登出</button>
+        <button onclick="logout()" class="text-xs font-medium text-slate-400 hover:text-rose-400 ml-2 transition">
+          Sign Out
+        </button>
       </div>
     </header>
 
-    <!-- 視圖 1：學生作答區 -->
+    <!-- View 1: Student Workspace -->
     <main id="view-solve" class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
-      <!-- 左側：題目清單與題目說明 -->
+      <!-- Left Panel: Problem Selector & Statement -->
       <div class="lg:col-span-5 bg-slate-800 border border-slate-700 rounded-xl p-5 flex flex-col">
         <div class="flex items-center justify-between mb-3">
-          <label class="text-xs font-semibold text-slate-400 uppercase">選擇題目</label>
-          <button onclick="loadProblems()" class="text-xs text-sky-400 hover:underline">↻ 重新整理題庫</button>
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Select Problem</label>
+          <button onclick="loadProblems()" class="text-xs text-sky-400 hover:underline">Refresh Problem List</button>
         </div>
         <select id="problem-select" onchange="selectProblem()"
-          class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none">
+          class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none focus:border-sky-500">
         </select>
 
         <div id="problem-detail" class="flex-1 overflow-y-auto space-y-4">
           <div class="flex items-center gap-2">
             <span id="prob-lang-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300"></span>
-            <h2 id="prob-title" class="text-xl font-bold"></h2>
+            <h2 id="prob-title" class="text-xl font-bold text-slate-100"></h2>
           </div>
           <div id="prob-desc" class="text-slate-300 text-sm whitespace-pre-line leading-relaxed"></div>
           <div id="prob-schema-box" class="hidden">
-            <h3 class="text-xs font-semibold text-slate-400 uppercase mb-1">資料庫結構與測試資料 (SQL-92)</h3>
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1">Database Schema &amp; Sample Data (SQL-92)</h3>
             <pre id="prob-schema" class="bg-slate-950 p-3 rounded-lg text-xs text-emerald-300 overflow-x-auto code-font"></pre>
           </div>
         </div>
       </div>
 
-      <!-- 右側：程式碼編輯器 + 評測結果 + 歷史紀錄 -->
+      <!-- Right Panel: Code Editor, Output & Submission History -->
       <div class="lg:col-span-7 flex flex-col gap-4">
         <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col flex-1">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold text-slate-400">程式碼編輯器</span>
-            <button onclick="resetStarterCode()" class="text-xs text-slate-400 hover:text-white">還原預設程式碼</button>
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Code Editor</span>
+            <button onclick="resetStarterCode()" class="text-xs text-slate-400 hover:text-white transition">Reset Starter Code</button>
           </div>
           <textarea id="code-editor" rows="12" spellcheck="false"
             class="w-full flex-1 bg-slate-950 text-emerald-300 code-font text-sm p-4 rounded-lg border border-slate-700 focus:outline-none focus:border-sky-500"></textarea>
@@ -99,30 +126,30 @@
             <span id="lint-warning" class="text-xs text-amber-400"></span>
             <button onclick="submitCode()" id="btn-submit"
               class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold px-6 py-2 rounded-lg transition">
-              ▶ 提交並雲端存檔
+              Run &amp; Submit
             </button>
           </div>
         </div>
 
-        <!-- 分頁切換：本次評測結果 / 雲端歷史紀錄 -->
+        <!-- Tabs: Evaluation Result / Submission History -->
         <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 h-64 flex flex-col">
-          <div class="flex gap-4 border-b border-slate-700 pb-2 mb-3">
-            <button onclick="switchBottomTab('result')" id="tab-result" class="text-sm font-semibold text-sky-400">評測結果</button>
-            <button onclick="switchBottomTab('history')" id="tab-history" class="text-sm font-semibold text-slate-400 hover:text-white">📜 我的雲端歷史紀錄</button>
+          <div class="flex gap-5 border-b border-slate-700 pb-2 mb-3">
+            <button onclick="switchBottomTab('result')" id="tab-result" class="text-sm font-semibold text-sky-400">Evaluation Result</button>
+            <button onclick="switchBottomTab('history')" id="tab-history" class="text-sm font-semibold text-slate-400 hover:text-white transition">Submission History</button>
           </div>
 
           <div id="panel-result" class="flex-1 overflow-y-auto text-sm">
-            <p class="text-slate-400">尚未提交程式碼。</p>
+            <p class="text-slate-400">No submissions evaluated yet.</p>
           </div>
 
           <div id="panel-history" class="hidden flex-1 overflow-y-auto">
             <table class="w-full text-left text-xs">
               <thead class="text-slate-400 border-b border-slate-700">
                 <tr>
-                  <th class="py-1.5">提交時間</th>
-                  <th class="py-1.5">狀態</th>
-                  <th class="py-1.5">耗時</th>
-                  <th class="py-1.5">操作</th>
+                  <th class="py-1.5">Timestamp</th>
+                  <th class="py-1.5">Status</th>
+                  <th class="py-1.5">Runtime</th>
+                  <th class="py-1.5">Action</th>
                 </tr>
               </thead>
               <tbody id="history-tbody" class="divide-y divide-slate-700/50"></tbody>
@@ -132,76 +159,76 @@
       </div>
     </main>
 
-    <!-- 視圖 2：教師新增題目 -->
+    <!-- View 2: Instructor Problem Creation -->
     <section id="view-teacher-add" class="hidden max-w-3xl w-full mx-auto p-6">
       <div class="bg-slate-800 border border-slate-700 rounded-xl p-6 space-y-4">
-        <h2 class="text-xl font-bold text-indigo-400">➕ 新增線上評測題目（同步至雲端）</h2>
+        <h2 class="text-xl font-bold text-indigo-400">Create New Problem</h2>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">題目標題</label>
-            <input id="new-title" type="text" placeholder="例如：計算及格人數" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm" />
+            <label class="block text-xs font-medium text-slate-400 mb-1">Problem Title</label>
+            <input id="new-title" type="text" placeholder="e.g., Count Passing Students" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">程式語言</label>
-            <select id="new-lang" onchange="toggleTeacherFormFields()" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm">
+            <label class="block text-xs font-medium text-slate-400 mb-1">Language</label>
+            <select id="new-lang" onchange="toggleTeacherFormFields()" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500">
               <option value="python">Python 3</option>
               <option value="sql">SQL-92</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">題目敘述</label>
-          <textarea id="new-desc" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm"></textarea>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Problem Description</label>
+          <textarea id="new-desc" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"></textarea>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">學生初始預設程式碼</label>
-          <textarea id="new-starter" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm code-font"></textarea>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Starter Code</label>
+          <textarea id="new-starter" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-sm code-font focus:outline-none focus:border-indigo-500"></textarea>
         </div>
 
-        <!-- Python 專屬測資欄位 -->
+        <!-- Python Test Cases -->
         <div id="teacher-python-fields" class="space-y-2">
-          <label class="block text-xs text-amber-400">Python 測資（JSON 格式陣列，包含 input 與 expected）</label>
+          <label class="block text-xs font-medium text-amber-400">Python Test Cases (JSON array containing "input" and "expected")</label>
           <textarea id="new-py-cases" rows="4" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font">[{"input": "5\n10\n", "expected": "15"}, {"input": "0\n0\n", "expected": "0"}]</textarea>
         </div>
 
-        <!-- SQL 專屬欄位 -->
+        <!-- SQL Configuration -->
         <div id="teacher-sql-fields" class="hidden space-y-3">
           <div>
-            <label class="block text-xs text-emerald-400 mb-1">建表與測試資料 SQL (SETUP SQL)</label>
+            <label class="block text-xs font-medium text-emerald-400 mb-1">Setup SQL (Schema &amp; Seed Data)</label>
             <textarea id="new-sql-setup" rows="4" placeholder="CREATE TABLE students (id INT, score INT); INSERT INTO students VALUES (1, 85);" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font"></textarea>
           </div>
           <div>
-            <label class="block text-xs text-emerald-400 mb-1">標準解答 SQL-92 (系統將自動比對此查詢結果)</label>
+            <label class="block text-xs font-medium text-emerald-400 mb-1">Reference Solution SQL-92 (Expected output will be compared against this query)</label>
             <textarea id="new-sql-sol" rows="2" placeholder="SELECT COUNT(*) FROM students WHERE score >= 60;" class="w-full bg-slate-900 border border-slate-600 rounded px-3 py-2 text-xs code-font"></textarea>
           </div>
           <label class="flex items-center gap-2 text-xs text-slate-300">
-            <input id="new-sql-order" type="checkbox" /> 嚴格檢查資料列排序 (題目有要求 ORDER BY 時勾選)
+            <input id="new-sql-order" type="checkbox" /> Enforce strict row ordering (enable if ORDER BY is required)
           </label>
         </div>
 
-        <button onclick="createProblem()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-lg">
-          發布題目到全班題庫
+        <button onclick="createProblem()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-2.5 rounded-lg transition">
+          Publish Problem
         </button>
       </div>
     </section>
 
-    <!-- 視圖 3：教師全班成績與歷史紀錄看板 -->
+    <!-- View 3: Instructor Class Dashboard -->
     <section id="view-teacher-dashboard" class="hidden max-w-6xl w-full mx-auto p-6">
       <div class="bg-slate-800 border border-slate-700 rounded-xl p-6">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-bold text-emerald-400">📊 全班 28 人作答總覽與程式碼檢視</h2>
-          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 rounded">↻ 重新整理最新紀錄</button>
+          <h2 class="text-xl font-bold text-emerald-400">Class Submissions Overview</h2>
+          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 rounded transition">Refresh Records</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
             <thead class="text-slate-400 border-b border-slate-700 bg-slate-900/50">
               <tr>
-                <th class="p-2.5">學號</th>
-                <th class="p-2.5">姓名</th>
-                <th class="p-2.5">題目</th>
-                <th class="p-2.5">結果</th>
-                <th class="p-2.5">提交時間</th>
-                <th class="p-2.5">檢視</th>
+                <th class="p-2.5">Student ID</th>
+                <th class="p-2.5">Name</th>
+                <th class="p-2.5">Problem</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5">Submitted At</th>
+                <th class="p-2.5">Action</th>
               </tr>
             </thead>
             <tbody id="dashboard-tbody" class="divide-y divide-slate-700"></tbody>
@@ -211,25 +238,25 @@
     </section>
   </div>
 
-  <!-- 檢視歷史程式碼 Modal -->
+  <!-- Submission Code Modal -->
   <div id="code-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
     <div class="bg-slate-800 border border-slate-600 rounded-xl max-w-2xl w-full p-6 space-y-4">
       <div class="flex justify-between items-center">
-        <h3 id="modal-title" class="font-bold text-sky-400">歷史提交程式碼</h3>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white">✕</button>
+        <h3 id="modal-title" class="font-bold text-sky-400">Submitted Code</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm font-semibold">Close</button>
       </div>
-      <p id="modal-detail" class="text-xs text-amber-300 bg-slate-900 p-2 rounded"></p>
+      <p id="modal-detail" class="text-xs text-amber-300 bg-slate-900 p-2 rounded whitespace-pre-wrap"></p>
       <pre id="modal-code" class="bg-slate-950 p-4 rounded-lg text-xs text-emerald-300 code-font max-h-80 overflow-y-auto"></pre>
       <div class="flex justify-end gap-2">
-        <button onclick="restoreFromModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs px-4 py-2 rounded">載入至編輯器修改</button>
-        <button onclick="closeModal()" class="bg-slate-700 text-xs px-4 py-2 rounded">關閉</button>
+        <button onclick="restoreFromModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium px-4 py-2 rounded transition">Load into Editor</button>
+        <button onclick="closeModal()" class="bg-slate-700 hover:bg-slate-600 text-xs font-medium px-4 py-2 rounded transition">Close</button>
       </div>
     </div>
   </div>
 
   <script>
     // =========================================================
-    // Supabase 專案設定
+    // Supabase Configuration
     // =========================================================
     const SUPABASE_URL = 'https://neypggmcjbjdeamxgacv.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_2j1jxRpVmil_nzYEEu5lBA_cTip5Y5E';
@@ -243,11 +270,16 @@
     let SQL = null;
     let modalCodeCache = '';
 
-    // 1. 初始化網頁與引擎
+    // 1. Application & Engine Initialization
     window.onload = async () => {
       initEngines();
       const { data: { session } } = await sb.auth.getSession();
-      if (session) await handleLoginSuccess(session.user);
+      if (session) {
+        await handleLoginSuccess(session.user);
+      } else {
+        document.getElementById('auth-loading').classList.add('hidden');
+        document.getElementById('auth-btn-box').classList.remove('hidden');
+      }
     };
 
     async function initEngines() {
@@ -255,17 +287,17 @@
         pyodide = await loadPyodide();
         SQL = await initSqlJs({ locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}` });
         const badge = document.getElementById('engine-status');
-        badge.textContent = '✅ Python 3 & SQL-92 引擎就緒';
+        badge.textContent = 'Engines Ready (Python 3 & SQL-92)';
         badge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300';
       } catch (e) {
-        document.getElementById('engine-status').textContent = '❌ 引擎載入失敗，請重新整理';
+        document.getElementById('engine-status').textContent = 'Engine initialization failed. Please refresh.';
       }
     }
 
-    // 2. Google 帳號登入流程
+    // 2. Google OAuth Authentication & Whitelist Verification
     async function loginWithGoogle() {
       const msgEl = document.getElementById('login-msg');
-      msgEl.textContent = '正在導向 Google 登入...';
+      msgEl.textContent = 'Redirecting to Google Sign-In...';
 
       const { error } = await sb.auth.signInWithOAuth({
         provider: 'google',
@@ -278,23 +310,36 @@
       });
 
       if (error) {
-        msgEl.textContent = '登入失敗：' + error.message;
+        msgEl.textContent = 'Sign-in failed: ' + error.message;
       }
     }
 
     async function handleLoginSuccess(user) {
       currentUser = user;
-      const { data, error } = await sb.from('allowed_users').select('*').eq('email', user.email).single();
+      const { data, error } = await sb
+        .from('allowed_users')
+        .select('*')
+        .eq('email', user.email)
+        .single();
+
       if (error || !data) {
         await sb.auth.signOut();
-        document.getElementById('login-msg').textContent = '⛔ 此 Google 帳號不在班級白名單內，請聯繫老師。';
+        document.getElementById('auth-loading').classList.add('hidden');
+        document.getElementById('auth-btn-box').classList.remove('hidden');
+        document.getElementById('login-msg').textContent = 'Access denied: This Google account is not on the authorized class whitelist.';
         return;
       }
+
       userProfile = data;
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
-      document.getElementById('user-badge').textContent = `${data.student_id} ${data.name} (${data.role === 'teacher' ? '教師' : '學生'})`;
-      if (data.role === 'teacher') document.getElementById('teacher-nav').classList.remove('hidden');
+
+      const roleLabel = data.role === 'teacher' ? 'Instructor' : 'Student';
+      document.getElementById('user-badge').textContent = `${data.student_id} ${data.name} (${roleLabel})`;
+
+      if (data.role === 'teacher') {
+        document.getElementById('teacher-nav').classList.remove('hidden');
+      }
       await loadProblems();
     }
 
@@ -303,7 +348,7 @@
       location.reload();
     }
 
-    // 3. 題庫載入與切換
+    // 3. Problem Bank Management
     async function loadProblems() {
       const { data } = await sb.from('problems').select('*').order('id', { ascending: true });
       problems = data || [];
@@ -334,13 +379,13 @@
       if (currentProblem) document.getElementById('code-editor').value = currentProblem.starter_code || '';
     }
 
-    // 4. 評測核心引擎 (Python 3 與 SQL-92)
+    // 4. Evaluation Engine (Python 3 & SQL-92)
     async function submitCode() {
       if (!currentProblem) return;
       const code = document.getElementById('code-editor').value;
       const btn = document.getElementById('btn-submit');
       btn.disabled = true;
-      btn.textContent = '⏳ 評測中...';
+      btn.textContent = 'Evaluating...';
 
       const startTime = performance.now();
       let status = 'Wrong Answer';
@@ -374,15 +419,16 @@
 
       switchBottomTab('result');
       const color = status === 'Accepted' ? 'text-emerald-400' : 'text-rose-400';
+      const label = status === 'Accepted' ? 'Accepted (All Test Cases Passed)' : status;
       document.getElementById('panel-result').innerHTML = `
-        <div class="font-bold text-base ${color} mb-1">${status === 'Accepted' ? '🎉 Accepted (通過所有測資)' : '❌ ' + status}</div>
-        <div class="text-xs text-slate-400 mb-2">執行耗時：${execTime} ms（已自動儲存至雲端歷史紀錄）</div>
+        <div class="font-bold text-base ${color} mb-1">${label}</div>
+        <div class="text-xs text-slate-400 mb-2">Execution Time: ${execTime} ms (Saved to cloud history)</div>
         <pre class="bg-slate-950 p-3 rounded text-xs text-slate-200 whitespace-pre-wrap">${detail}</pre>
       `;
 
       await loadMyHistory();
       btn.disabled = false;
-      btn.textContent = '▶ 提交並雲端存檔';
+      btn.textContent = 'Run & Submit';
     }
 
     async function runPythonJudge(code, testCases) {
@@ -403,16 +449,16 @@ __out.getvalue()
         if (output !== expected) {
           return {
             status: 'Wrong Answer',
-            detail: `第 ${i + 1} 組測資未通過。\n預期輸出：\n${expected}\n你的輸出：\n${output}`
+            detail: `Test case ${i + 1} failed.\n\nExpected Output:\n${expected}\n\nActual Output:\n${output}`
           };
         }
       }
-      return { status: 'Accepted', detail: `成功通過全部 ${testCases.length} 組測試案例！` };
+      return { status: 'Accepted', detail: `Passed all ${testCases.length} test case(s).` };
     }
 
     function runSql92Judge(userSql, prob) {
       if (/"[^"]*"/.test(userSql)) {
-        document.getElementById('lint-warning').textContent = '⚠️ SQL-92 提醒：字串常數請使用單引號 \' \' 而非雙引號 " "';
+        document.getElementById('lint-warning').textContent = 'SQL-92 Notice: Use single quotes (\' \') for string literals instead of double quotes (" ").';
       } else {
         document.getElementById('lint-warning').textContent = '';
       }
@@ -427,10 +473,10 @@ __out.getvalue()
         const solRes = dbSol.exec(prob.solution_sql);
 
         if (userRes.length === 0 && solRes.length === 0) {
-          return { status: 'Accepted', detail: '查詢結果相符（0 筆資料）。' };
+          return { status: 'Accepted', detail: 'Query results match (0 rows returned).' };
         }
         if (userRes.length === 0 || solRes.length === 0) {
-          return { status: 'Wrong Answer', detail: '查詢回傳筆數與標準答案不符。' };
+          return { status: 'Wrong Answer', detail: 'Row count does not match the reference solution.' };
         }
 
         let uRows = userRes[0].values;
@@ -442,11 +488,11 @@ __out.getvalue()
         }
 
         if (JSON.stringify(uRows) === JSON.stringify(sRows)) {
-          return { status: 'Accepted', detail: `查詢結果完全正確！共回傳 ${uRows.length} 筆資料。` };
+          return { status: 'Accepted', detail: `Query results match completely (${uRows.length} rows returned).` };
         } else {
           return {
             status: 'Wrong Answer',
-            detail: `資料內容或筆數不符。\n預期結果 (${sRows.length} 筆)：${JSON.stringify(sRows.slice(0, 5))}\n你的結果 (${uRows.length} 筆)：${JSON.stringify(uRows.slice(0, 5))}`
+            detail: `Output mismatch.\nExpected (${sRows.length} rows): ${JSON.stringify(sRows.slice(0, 5))}\nActual (${uRows.length} rows): ${JSON.stringify(uRows.slice(0, 5))}`
           };
         }
       } finally {
@@ -455,7 +501,7 @@ __out.getvalue()
       }
     }
 
-    // 5. 歷史紀錄載入與回顧
+    // 5. Personal Submission History
     async function loadMyHistory() {
       if (!currentProblem) return;
       const { data } = await sb.from('submissions')
@@ -466,27 +512,27 @@ __out.getvalue()
 
       const tbody = document.getElementById('history-tbody');
       if (!data || data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-slate-500">尚無提交紀錄</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-slate-500">No submissions found for this problem.</td></tr>';
         return;
       }
 
       tbody.innerHTML = data.map(row => {
         const badge = row.status === 'Accepted' ? 'text-emerald-400 font-bold' : 'text-rose-400';
-        const timeStr = new Date(row.created_at).toLocaleString('zh-HK', { hour12: false });
+        const timeStr = new Date(row.created_at).toLocaleString('en-GB', { hour12: false });
         return `
           <tr>
             <td class="py-2 text-slate-300">${timeStr}</td>
             <td class="py-2 ${badge}">${row.status}</td>
             <td class="py-2 text-slate-400">${row.exec_time_ms} ms</td>
             <td class="py-2">
-              <button onclick='openCodeModal(${JSON.stringify(row)})' class="text-sky-400 hover:underline">檢視 / 還原</button>
+              <button onclick='openCodeModal(${JSON.stringify(row)})' class="text-sky-400 hover:underline">View / Restore</button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    // 6. 教師出題與全班看板功能
+    // 6. Instructor Tools
     function switchView(viewName) {
       ['solve', 'teacher-add', 'teacher-dashboard'].forEach(v => {
         document.getElementById('view-' + v).classList.add('hidden');
@@ -515,8 +561,8 @@ __out.getvalue()
       };
 
       const { error } = await sb.from('problems').insert(payload);
-      if (error) return alert('發布失敗：' + error.message);
-      alert('✅ 題目已成功發布至全班題庫！');
+      if (error) return alert('Failed to publish problem: ' + error.message);
+      alert('Problem published successfully.');
       await loadProblems();
       switchView('solve');
     }
@@ -530,7 +576,7 @@ __out.getvalue()
       const tbody = document.getElementById('dashboard-tbody');
       tbody.innerHTML = (data || []).map(r => {
         const badge = r.status === 'Accepted' ? 'text-emerald-400 font-bold' : 'text-rose-400';
-        const timeStr = new Date(r.created_at).toLocaleString('zh-HK', { hour12: false });
+        const timeStr = new Date(r.created_at).toLocaleString('en-GB', { hour12: false });
         return `
           <tr>
             <td class="p-2.5">${r.allowed_users?.student_id || ''}</td>
@@ -539,7 +585,7 @@ __out.getvalue()
             <td class="p-2.5 ${badge}">${r.status}</td>
             <td class="p-2.5 text-slate-400">${timeStr}</td>
             <td class="p-2.5">
-              <button onclick='openCodeModal(${JSON.stringify(r)})' class="text-sky-400 hover:underline">查看程式碼</button>
+              <button onclick='openCodeModal(${JSON.stringify(r)})' class="text-sky-400 hover:underline">View Code</button>
             </td>
           </tr>
         `;
@@ -549,13 +595,13 @@ __out.getvalue()
     function switchBottomTab(tab) {
       document.getElementById('panel-result').classList.toggle('hidden', tab !== 'result');
       document.getElementById('panel-history').classList.toggle('hidden', tab !== 'history');
-      document.getElementById('tab-result').className = tab === 'result' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400';
-      document.getElementById('tab-history').className = tab === 'history' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400';
+      document.getElementById('tab-result').className = tab === 'result' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400 hover:text-white transition';
+      document.getElementById('tab-history').className = tab === 'history' ? 'text-sm font-semibold text-sky-400' : 'text-sm font-semibold text-slate-400 hover:text-white transition';
     }
 
     function openCodeModal(row) {
       modalCodeCache = row.code;
-      document.getElementById('modal-title').textContent = `提交紀錄 (${row.status})`;
+      document.getElementById('modal-title').textContent = `Submitted Code (${row.status})`;
       document.getElementById('modal-detail').textContent = row.detail_message || '';
       document.getElementById('modal-code').textContent = row.code;
       document.getElementById('code-modal').classList.remove('hidden');
