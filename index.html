@@ -1669,8 +1669,12 @@ __out.getvalue()
 
       grid.innerHTML = students.map(st => {
         const solvedSet = solvedMap[st.email] || new Set();
-        const solvedCount = relevantProblems.filter(p => solvedSet.has(p.id)).length;
-        const pct = totalProbCount > 0 ? Math.round((solvedCount / totalProbCount) * 100) : 0;
+        const studentProbs = selectedGroup
+          ? relevantProblems
+          : allProblems.filter(p => isProblemVisibleToGroup(p, st.group_name || 'Default'));
+        const stTotal = studentProbs.length;
+        const solvedCount = studentProbs.filter(p => solvedSet.has(p.id)).length;
+        const pct = stTotal > 0 ? Math.round((solvedCount / stTotal) * 100) : 0;
         const escapedEmail = st.email.replace(/'/g, "\\'");
         const groupBadges = getUserGroups(st).map(g =>
           `<span class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted">${escapeHtml(g)}</span>`
@@ -1683,7 +1687,7 @@ __out.getvalue()
               <div class="flex flex-wrap justify-end gap-1">${groupBadges}</div>
             </div>
             <div class="flex items-center justify-between text-xs w-full">
-              <span class="text-emerald-500 font-semibold">${solvedCount} / ${totalProbCount} Solved</span>
+              <span class="text-emerald-500 font-semibold">${solvedCount} / ${stTotal} Solved</span>
               <span class="theme-text-muted">${pct}%</span>
             </div>
             <div class="w-full h-1.5 bg-slate-500/20 rounded-full overflow-hidden">
