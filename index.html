@@ -29,6 +29,37 @@
     }
 
     [data-theme="midnight"] {
+      --bg-body: #000000;<!DOCTYPE html>
+<html lang="en" data-theme="slate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Judge System | Python 3 &amp; SQL-92</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Pyodide (Python 3.11) -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
+  <!-- sql.js (SQLite / SQL-92) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+  <style>
+    .code-font { font-family: 'Fira Code', 'Consolas', monospace; }
+
+    /* ================= Theme Variables ================= */
+    :root, [data-theme="slate"] {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-input: #0f172a;
+      --bg-code: #020617;
+      --border-color: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --text-code: #6ee7b7;
+      --accent: #38bdf8;
+    }
+
+    [data-theme="midnight"] {
       --bg-body: #000000;
       --bg-surface: #111111;
       --bg-input: #0a0a0a;
@@ -67,7 +98,6 @@
       --accent: #0284c7;
     }
 
-    /* Apply Theme Variables Globally */
     body {
       background-color: var(--bg-body) !important;
       color: var(--text-primary) !important;
@@ -148,8 +178,26 @@
 
   <!-- ================= Main Application Screen ================= -->
   <div id="app-screen" class="hidden flex-1 flex flex-col">
+
+    <!-- Student Preview Banner (Visible only when teacher is previewing) -->
+    <div id="preview-banner" class="hidden bg-amber-500 text-slate-950 px-6 py-2 flex items-center justify-between flex-wrap gap-3 text-xs font-semibold">
+      <div class="flex items-center gap-3 flex-wrap">
+        <span>Previewing as Student</span>
+        <label class="flex items-center gap-1.5 font-normal">
+          Class / Group:
+          <select id="preview-group-select" onchange="changePreviewGroup(this.value)"
+            class="bg-white/90 text-slate-900 rounded px-2 py-0.5 border border-amber-700/30 font-medium focus:outline-none">
+            <option value="ALL">All Problems</option>
+          </select>
+        </label>
+      </div>
+      <button onclick="exitStudentPreview()" class="bg-slate-900 text-white px-3 py-1 rounded hover:bg-slate-800 transition">
+        Exit Preview
+      </button>
+    </div>
+
     <!-- Top Navigation Bar -->
-    <header class="theme-surface border-b px-6 py-3 flex items-center justify-between flex-wrap gap-3">
+    <header id="main-header" class="theme-surface border-b px-6 py-3 flex items-center justify-between flex-wrap gap-3">
       <div class="flex items-center gap-4">
         <span class="font-bold text-lg theme-accent tracking-tight">Online Judge</span>
         <span id="engine-status" class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-600 font-medium">
@@ -159,15 +207,18 @@
       <div class="flex items-center gap-3 flex-wrap">
         <span id="user-badge" class="text-sm theme-text-secondary"></span>
         <!-- Instructor Navigation -->
-        <div id="teacher-nav" class="hidden flex items-center gap-2">
-          <button onclick="switchView('solve')" class="px-3 py-1.5 text-xs font-medium rounded border theme-border theme-input hover:opacity-80 transition">
-            Student View
+        <div id="teacher-nav" class="hidden flex items-center gap-2 flex-wrap">
+          <button onclick="enterStudentPreview()" class="px-3 py-1.5 text-xs font-medium rounded border border-amber-500/50 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition">
+            Student Preview
           </button>
           <button onclick="switchView('teacher-add')" class="px-3 py-1.5 text-xs font-medium rounded bg-indigo-600 hover:bg-indigo-500 text-white transition">
             Create Problem
           </button>
           <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 text-white transition">
             Class Dashboard
+          </button>
+          <button onclick="switchView('teacher-classes')" class="px-3 py-1.5 text-xs font-medium rounded bg-sky-600 hover:bg-sky-500 text-white transition">
+            Manage Classes
           </button>
         </div>
         <!-- Theme Switcher -->
@@ -197,10 +248,12 @@
         </select>
 
         <div id="problem-detail" class="flex-1 overflow-y-auto space-y-4">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <span id="prob-lang-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-600"></span>
-            <h2 id="prob-title" class="text-xl font-bold theme-text-primary"></h2>
+            <span id="prob-tl-badge" class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-600"></span>
+            <span id="prob-group-badge" class="hidden text-xs font-medium px-2 py-0.5 rounded border theme-border theme-text-muted"></span>
           </div>
+          <h2 id="prob-title" class="text-xl font-bold theme-text-primary"></h2>
           <div id="prob-desc" class="theme-text-secondary text-sm whitespace-pre-line leading-relaxed"></div>
           <div id="prob-schema-box" class="hidden">
             <h3 class="text-xs font-semibold theme-text-muted uppercase tracking-wide mb-1">Database Schema &amp; Sample Data (SQL-92)</h3>
@@ -244,7 +297,7 @@
                 <tr>
                   <th class="py-1.5">Timestamp</th>
                   <th class="py-1.5">Status</th>
-                  <th class="py-1.5">Runtime</th>
+                  <th class="py-1.5">Runtime / Limit</th>
                   <th class="py-1.5">Action</th>
                 </tr>
               </thead>
@@ -258,9 +311,13 @@
     <!-- View 2: Instructor Problem Creation -->
     <section id="view-teacher-add" class="hidden max-w-3xl w-full mx-auto p-6">
       <div class="theme-surface border rounded-xl p-6 space-y-4">
-        <h2 class="text-xl font-bold text-indigo-500">Create New Problem</h2>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-bold text-indigo-500">Create New Problem</h2>
+          <button onclick="switchView('solve')" class="text-xs theme-text-muted hover:underline">Back to Workspace</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2">
             <label class="block text-xs font-medium theme-text-muted mb-1">Problem Title</label>
             <input id="new-title" type="text" placeholder="e.g., Count Passing Students" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none" />
           </div>
@@ -272,6 +329,22 @@
             </select>
           </div>
         </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium theme-text-muted mb-1">Time Limit (ms) — Anti-Brute-Force</label>
+            <input id="new-time-limit" type="number" min="100" step="100" value="2000"
+              class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none" />
+            <p class="text-[11px] theme-text-muted mt-1">Submissions exceeding this runtime are marked Time Limit Exceeded.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium theme-text-muted mb-1">Assign to Classes / Groups</label>
+            <input id="new-assigned-groups" type="text" placeholder="ALL (or e.g. 4A, 4B)" value="ALL"
+              class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none" />
+            <p class="text-[11px] theme-text-muted mt-1">Use <strong>ALL</strong> for every class, or comma-separated group names.</p>
+          </div>
+        </div>
+
         <div>
           <label class="block text-xs font-medium theme-text-muted mb-1">Problem Description</label>
           <textarea id="new-desc" rows="3" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none"></textarea>
@@ -307,11 +380,109 @@
     </section>
 
     <!-- View 3: Instructor Class Dashboard -->
-    <section id="view-teacher-dashboard" class="hidden max-w-6xl w-full mx-auto p-6">
+    <section id="view-teacher-dashboard" class="hidden max-w-7xl w-full mx-auto p-6 space-y-6">
+      <!-- Student Progress Summary (Unique Problems Solved) -->
       <div class="theme-surface border rounded-xl p-6">
-        <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div>
+            <h2 class="text-lg font-bold theme-accent">Student Progress Summary</h2>
+            <p class="text-xs theme-text-muted">Unique problems solved (Accepted) per student.</p>
+          </div>
+          <span id="summary-total-badge" class="text-xs font-semibold px-2.5 py-1 rounded theme-input border theme-text-secondary"></span>
+        </div>
+        <div id="student-progress-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <p class="text-xs theme-text-muted">Loading progress summary...</p>
+        </div>
+      </div>
+
+      <!-- Submissions Table with Filter, Sort & Delete -->
+      <div class="theme-surface border rounded-xl p-6">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <h2 class="text-xl font-bold text-emerald-500">Class Submissions Overview</h2>
-          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs font-medium theme-input border rounded hover:opacity-80 transition">Refresh Records</button>
+          <button onclick="loadTeacherDashboard()" class="px-3 py-1.5 text-xs font-medium theme-input border rounded hover:opacity-80 transition">
+            Refresh Records
+          </button>
+        </div>
+
+        <!-- Filter & Sort Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+          <input id="filter-search" oninput="renderDashboardTable()" type="text" placeholder="Search Student ID or Name..."
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none" />
+          <select id="filter-group" onchange="renderDashboard()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Classes / Groups</option>
+          </select>
+          <select id="filter-problem" onchange="renderDashboardTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Problems</option>
+          </select>
+          <select id="filter-status" onchange="renderDashboardTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Statuses</option>
+            <option value="Accepted">Accepted</option>
+            <option value="Wrong Answer">Wrong Answer</option>
+            <option value="Time Limit Exceeded">Time Limit Exceeded</option>
+            <option value="Runtime Error">Runtime Error</option>
+          </select>
+          <select id="sort-by" onchange="renderDashboardTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="time_desc">Sort: Newest First</option>
+            <option value="time_asc">Sort: Oldest First</option>
+            <option value="exec_asc">Sort: Fastest Runtime</option>
+            <option value="exec_desc">Sort: Slowest Runtime</option>
+            <option value="student_asc">Sort: Student ID (A–Z)</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="theme-text-muted border-b theme-border theme-input">
+              <tr>
+                <th class="p-2.5">Student ID</th>
+                <th class="p-2.5">Name</th>
+                <th class="p-2.5">Group</th>
+                <th class="p-2.5">Problem</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5">Runtime / Limit</th>
+                <th class="p-2.5">Submitted At</th>
+                <th class="p-2.5">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-tbody" class="divide-y theme-divide"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 4: Manage Classes & Users -->
+    <section id="view-teacher-classes" class="hidden max-w-6xl w-full mx-auto p-6 space-y-6">
+      <div class="theme-surface border rounded-xl p-6 space-y-4">
+        <h2 class="text-xl font-bold theme-accent">Manage Users &amp; Classes</h2>
+        <p class="text-xs theme-text-muted">Add authorized students or update their assigned class/group. Students only see problems assigned to their group or marked as ALL.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-3 pt-2">
+          <input id="usr-email" type="email" placeholder="student@cswcss.edu.hk"
+            class="md:col-span-2 theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
+          <input id="usr-id" type="text" placeholder="ID (e.g. S01)"
+            class="theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
+          <input id="usr-name" type="text" placeholder="Full Name"
+            class="theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
+          <input id="usr-group" type="text" placeholder="Group (e.g. 4A)" value="Default"
+            class="theme-input border rounded px-3 py-2 text-xs focus:outline-none" />
+          <select id="usr-role" class="theme-input border rounded px-3 py-2 text-xs focus:outline-none">
+            <option value="student">Student</option>
+            <option value="teacher">Instructor</option>
+          </select>
+        </div>
+        <button onclick="upsertUser()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-5 py-2 rounded-lg transition">
+          Add / Update User
+        </button>
+      </div>
+
+      <div class="theme-surface border rounded-xl p-6">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <h3 class="text-lg font-bold theme-text-primary">Authorized Class Roster</h3>
+          <button onclick="loadClassManager()" class="px-3 py-1.5 text-xs font-medium theme-input border rounded hover:opacity-80 transition">Refresh Roster</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
@@ -319,13 +490,13 @@
               <tr>
                 <th class="p-2.5">Student ID</th>
                 <th class="p-2.5">Name</th>
-                <th class="p-2.5">Problem</th>
-                <th class="p-2.5">Status</th>
-                <th class="p-2.5">Submitted At</th>
-                <th class="p-2.5">Action</th>
+                <th class="p-2.5">Email</th>
+                <th class="p-2.5">Group / Class</th>
+                <th class="p-2.5">Role</th>
+                <th class="p-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody id="dashboard-tbody" class="divide-y theme-divide"></tbody>
+            <tbody id="users-tbody" class="divide-y theme-divide"></tbody>
           </table>
         </div>
       </div>
@@ -358,11 +529,16 @@
 
     let currentUser = null;
     let userProfile = null;
-    let problems = [];
+    let allProblems = [];
+    let visibleProblems = [];
     let currentProblem = null;
+    let allSubmissions = [];
+    let allUsers = [];
     let pyodide = null;
     let SQL = null;
     let modalCodeCache = '';
+    let isPreviewMode = false;
+    let previewGroup = 'ALL';
 
     // 1. Theme Switching
     function changeTheme(themeName) {
@@ -439,7 +615,7 @@
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-screen').classList.remove('hidden');
 
-      const roleLabel = data.role === 'teacher' ? 'Instructor' : 'Student';
+      const roleLabel = data.role === 'teacher' ? 'Instructor' : `Student · ${data.group_name || 'Default'}`;
       document.getElementById('user-badge').textContent = `${data.student_id} ${data.name} (${roleLabel})`;
 
       if (data.role === 'teacher') {
@@ -453,27 +629,112 @@
       location.reload();
     }
 
-    // 4. Problem Bank Management
+    // 4. Student Preview Mode (Teacher Feature)
+    async function enterStudentPreview() {
+      isPreviewMode = true;
+      document.getElementById('preview-banner').classList.remove('hidden');
+      document.getElementById('teacher-nav').classList.add('hidden');
+      switchView('solve');
+      await populatePreviewGroups();
+      applyProblemFilter();
+    }
+
+    function exitStudentPreview() {
+      isPreviewMode = false;
+      previewGroup = 'ALL';
+      document.getElementById('preview-banner').classList.add('hidden');
+      if (userProfile && userProfile.role === 'teacher') {
+        document.getElementById('teacher-nav').classList.remove('hidden');
+      }
+      applyProblemFilter();
+    }
+
+    async function populatePreviewGroups() {
+      const { data } = await sb.from('allowed_users').select('group_name');
+      const groups = new Set(['ALL']);
+      (data || []).forEach(u => { if (u.group_name) groups.add(u.group_name); });
+      allProblems.forEach(p => {
+        if (p.assigned_groups && p.assigned_groups.toUpperCase() !== 'ALL') {
+          p.assigned_groups.split(',').map(g => g.trim()).filter(Boolean).forEach(g => groups.add(g));
+        }
+      });
+      const sel = document.getElementById('preview-group-select');
+      sel.innerHTML = Array.from(groups).map(g =>
+        `<option value="${g}">${g === 'ALL' ? 'All Problems' : 'Group: ' + g}</option>`
+      ).join('');
+      sel.value = previewGroup;
+    }
+
+    function changePreviewGroup(group) {
+      previewGroup = group;
+      applyProblemFilter();
+    }
+
+    // 5. Problem Bank Management
     async function loadProblems() {
       const { data } = await sb.from('problems').select('*').order('id', { ascending: true });
-      problems = data || [];
+      allProblems = data || [];
+      applyProblemFilter();
+    }
+
+    function isProblemVisibleToGroup(prob, groupName) {
+      const raw = (prob.assigned_groups || 'ALL').trim();
+      if (!raw || raw.toUpperCase() === 'ALL') return true;
+      if (!groupName || groupName === 'ALL') return true;
+      const list = raw.split(',').map(g => g.trim().toLowerCase());
+      return list.includes(groupName.trim().toLowerCase());
+    }
+
+    function applyProblemFilter() {
+      if (userProfile && userProfile.role === 'teacher' && !isPreviewMode) {
+        visibleProblems = [...allProblems];
+      } else {
+        const targetGroup = isPreviewMode ? previewGroup : (userProfile?.group_name || 'Default');
+        visibleProblems = allProblems.filter(p => isProblemVisibleToGroup(p, targetGroup));
+      }
+
       const sel = document.getElementById('problem-select');
-      sel.innerHTML = problems.map((p, idx) => `<option value="${idx}">#${p.id} [${p.language.toUpperCase()}] ${p.title}</option>`).join('');
-      if (problems.length > 0) selectProblem();
+      if (visibleProblems.length === 0) {
+        sel.innerHTML = '<option value="">No problems assigned to this group</option>';
+        currentProblem = null;
+        document.getElementById('prob-title').textContent = 'No Problems Available';
+        document.getElementById('prob-desc').textContent = 'No problems have been assigned to this class/group yet.';
+        document.getElementById('prob-lang-badge').textContent = '';
+        document.getElementById('prob-tl-badge').textContent = '';
+        document.getElementById('prob-group-badge').classList.add('hidden');
+        document.getElementById('prob-schema-box').classList.add('hidden');
+        return;
+      }
+
+      sel.innerHTML = visibleProblems.map((p, idx) =>
+        `<option value="${idx}">#${p.id} [${p.language.toUpperCase()}] ${p.title}</option>`
+      ).join('');
+      selectProblem();
     }
 
     function selectProblem() {
       const idx = document.getElementById('problem-select').value;
-      currentProblem = problems[idx];
+      if (idx === '' || !visibleProblems[idx]) return;
+      currentProblem = visibleProblems[idx];
       document.getElementById('prob-title').textContent = currentProblem.title;
       document.getElementById('prob-lang-badge').textContent = currentProblem.language === 'python' ? 'Python 3' : 'SQL-92';
+      document.getElementById('prob-tl-badge').textContent = `Time Limit: ${currentProblem.time_limit_ms || 2000} ms`;
+
+      const grpBadge = document.getElementById('prob-group-badge');
+      if (userProfile && userProfile.role === 'teacher') {
+        grpBadge.classList.remove('hidden');
+        grpBadge.textContent = `Groups: ${currentProblem.assigned_groups || 'ALL'}`;
+      } else {
+        grpBadge.classList.add('hidden');
+      }
+
       document.getElementById('prob-desc').textContent = currentProblem.description;
       document.getElementById('code-editor').value = currentProblem.starter_code || '';
       document.getElementById('lint-warning').textContent = '';
 
       if (currentProblem.language === 'sql') {
         document.getElementById('prob-schema-box').classList.remove('hidden');
-        document.getElementById('prob-schema').textContent = currentProblem.setup_sql;
+        document.getElementById('prob-schema').textContent = currentProblem.setup_sql || '';
       } else {
         document.getElementById('prob-schema-box').classList.add('hidden');
       }
@@ -484,7 +745,7 @@
       if (currentProblem) document.getElementById('code-editor').value = currentProblem.starter_code || '';
     }
 
-    // 5. Evaluation Engine (Python 3 & SQL-92)
+    // 6. Evaluation Engine (Python 3 & SQL-92 with Time Limit Check)
     async function submitCode() {
       if (!currentProblem) return;
       const code = document.getElementById('code-editor').value;
@@ -492,6 +753,7 @@
       btn.disabled = true;
       btn.textContent = 'Evaluating...';
 
+      const timeLimit = currentProblem.time_limit_ms || 2000;
       const startTime = performance.now();
       let status = 'Wrong Answer';
       let detail = '';
@@ -513,6 +775,15 @@
 
       const execTime = Math.round(performance.now() - startTime);
 
+      // Enforce Time Limit (Anti-Brute-Force)
+      if (execTime > timeLimit && status === 'Accepted') {
+        status = 'Time Limit Exceeded';
+        detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms). Please optimize your algorithm.`;
+      } else if (execTime > timeLimit && status !== 'Runtime Error') {
+        status = 'Time Limit Exceeded';
+        detail = `Execution time (${execTime} ms) exceeded the problem limit (${timeLimit} ms).\n\n${detail}`;
+      }
+
       await sb.from('submissions').insert({
         user_email: currentUser.email,
         problem_id: currentProblem.id,
@@ -523,11 +794,19 @@
       });
 
       switchBottomTab('result');
-      const color = status === 'Accepted' ? 'text-emerald-500' : 'text-rose-500';
-      const label = status === 'Accepted' ? 'Accepted (All Test Cases Passed)' : status;
+      let color = 'text-rose-500';
+      let label = status;
+      if (status === 'Accepted') {
+        color = 'text-emerald-500';
+        label = 'Accepted (All Test Cases Passed)';
+      } else if (status === 'Time Limit Exceeded') {
+        color = 'text-amber-500';
+        label = 'Time Limit Exceeded';
+      }
+
       document.getElementById('panel-result').innerHTML = `
         <div class="font-bold text-base ${color} mb-1">${label}</div>
-        <div class="text-xs theme-text-muted mb-2">Execution Time: ${execTime} ms (Saved to cloud history)</div>
+        <div class="text-xs theme-text-muted mb-2">Execution Time: ${execTime} ms / Limit: ${timeLimit} ms (Saved to cloud history)</div>
         <pre class="theme-code border p-3 rounded text-xs whitespace-pre-wrap">${detail}</pre>
       `;
 
@@ -612,7 +891,7 @@ __out.getvalue()
       }
     }
 
-    // 6. Personal Submission History
+    // 7. Personal Submission History
     async function loadMyHistory() {
       if (!currentProblem) return;
       const { data } = await sb.from('submissions')
@@ -627,14 +906,15 @@ __out.getvalue()
         return;
       }
 
+      const tl = currentProblem.time_limit_ms || 2000;
       tbody.innerHTML = data.map(row => {
-        const badge = row.status === 'Accepted' ? 'text-emerald-500 font-bold' : 'text-rose-500';
+        const badge = getStatusClass(row.status);
         const timeStr = new Date(row.created_at).toLocaleString('en-GB', { hour12: false });
         return `
           <tr>
             <td class="py-2 theme-text-secondary">${timeStr}</td>
             <td class="py-2 ${badge}">${row.status}</td>
-            <td class="py-2 theme-text-muted">${row.exec_time_ms} ms</td>
+            <td class="py-2 theme-text-muted">${row.exec_time_ms} / ${tl} ms</td>
             <td class="py-2">
               <button onclick='openCodeModal(${JSON.stringify(row)})' class="theme-accent hover:underline">View / Restore</button>
             </td>
@@ -643,13 +923,20 @@ __out.getvalue()
       }).join('');
     }
 
-    // 7. Instructor Tools
+    function getStatusClass(status) {
+      if (status === 'Accepted') return 'text-emerald-500 font-bold';
+      if (status === 'Time Limit Exceeded') return 'text-amber-500 font-bold';
+      return 'text-rose-500 font-medium';
+    }
+
+    // 8. View Navigation
     function switchView(viewName) {
-      ['solve', 'teacher-add', 'teacher-dashboard'].forEach(v => {
+      ['solve', 'teacher-add', 'teacher-dashboard', 'teacher-classes'].forEach(v => {
         document.getElementById('view-' + v).classList.add('hidden');
       });
       document.getElementById('view-' + viewName).classList.remove('hidden');
       if (viewName === 'teacher-dashboard') loadTeacherDashboard();
+      if (viewName === 'teacher-classes') loadClassManager();
     }
 
     function toggleTeacherFormFields() {
@@ -658,14 +945,29 @@ __out.getvalue()
       document.getElementById('teacher-sql-fields').classList.toggle('hidden', lang !== 'sql');
     }
 
+    // 9. Create Problem
     async function createProblem() {
       const lang = document.getElementById('new-lang').value;
+      const title = document.getElementById('new-title').value.trim();
+      if (!title) return alert('Please enter a problem title.');
+
+      let parsedCases = null;
+      if (lang === 'python') {
+        try {
+          parsedCases = JSON.parse(document.getElementById('new-py-cases').value);
+        } catch (e) {
+          return alert('Invalid JSON format in Python Test Cases.');
+        }
+      }
+
       const payload = {
-        title: document.getElementById('new-title').value,
+        title: title,
         language: lang,
         description: document.getElementById('new-desc').value,
         starter_code: document.getElementById('new-starter').value,
-        test_cases: lang === 'python' ? JSON.parse(document.getElementById('new-py-cases').value) : null,
+        time_limit_ms: parseInt(document.getElementById('new-time-limit').value, 10) || 2000,
+        assigned_groups: document.getElementById('new-assigned-groups').value.trim() || 'ALL',
+        test_cases: parsedCases,
         setup_sql: lang === 'sql' ? document.getElementById('new-sql-setup').value : null,
         solution_sql: lang === 'sql' ? document.getElementById('new-sql-sol').value : null,
         strict_order: lang === 'sql' ? document.getElementById('new-sql-order').checked : false
@@ -674,35 +976,232 @@ __out.getvalue()
       const { error } = await sb.from('problems').insert(payload);
       if (error) return alert('Failed to publish problem: ' + error.message);
       alert('Problem published successfully.');
+      document.getElementById('new-title').value = '';
+      document.getElementById('new-desc').value = '';
+      document.getElementById('new-starter').value = '';
       await loadProblems();
       switchView('solve');
     }
 
+    // 10. Instructor Class Dashboard (Filter, Sort, Delete, Solved Counter)
     async function loadTeacherDashboard() {
-      const { data } = await sb.from('submissions')
-        .select('*, allowed_users(student_id, name), problems(title, language)')
-        .order('created_at', { ascending: false })
-        .limit(100);
+      const [subRes, userRes, probRes] = await Promise.all([
+        sb.from('submissions')
+          .select('*, allowed_users(student_id, name, group_name), problems(id, title, language, time_limit_ms)')
+          .order('created_at', { ascending: false })
+          .limit(500),
+        sb.from('allowed_users').select('*').order('student_id', { ascending: true }),
+        sb.from('problems').select('*').order('id', { ascending: true })
+      ]);
+
+      allSubmissions = subRes.data || [];
+      allUsers = userRes.data || [];
+      allProblems = probRes.data || [];
+
+      // Populate Group Filter
+      const groupSet = new Set();
+      allUsers.forEach(u => { if (u.group_name) groupSet.add(u.group_name); });
+      const grpSel = document.getElementById('filter-group');
+      const prevGrp = grpSel.value;
+      grpSel.innerHTML = '<option value="">All Classes / Groups</option>' +
+        Array.from(groupSet).sort().map(g => `<option value="${g}">${g}</option>`).join('');
+      if (Array.from(groupSet).includes(prevGrp)) grpSel.value = prevGrp;
+
+      // Populate Problem Filter
+      const probSel = document.getElementById('filter-problem');
+      const prevProb = probSel.value;
+      probSel.innerHTML = '<option value="">All Problems</option>' +
+        allProblems.map(p => `<option value="${p.id}">#${p.id} ${p.title}</option>`).join('');
+      probSel.value = prevProb;
+
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      renderProgressSummary();
+      renderDashboardTable();
+    }
+
+    function renderProgressSummary() {
+      const selectedGroup = document.getElementById('filter-group').value;
+      const students = allUsers.filter(u =>
+        u.role === 'student' && (!selectedGroup || (u.group_name || 'Default') === selectedGroup)
+      );
+
+      // Build map of unique accepted problem IDs per user email
+      const solvedMap = {};
+      allSubmissions.forEach(s => {
+        if (s.status === 'Accepted') {
+          if (!solvedMap[s.user_email]) solvedMap[s.user_email] = new Set();
+          solvedMap[s.user_email].add(s.problem_id);
+        }
+      });
+
+      const relevantProblems = selectedGroup
+        ? allProblems.filter(p => isProblemVisibleToGroup(p, selectedGroup))
+        : allProblems;
+      const totalProbCount = relevantProblems.length;
+
+      document.getElementById('summary-total-badge').textContent =
+        `${students.length} Student(s) · ${totalProbCount} Problem(s)`;
+
+      const grid = document.getElementById('student-progress-grid');
+      if (students.length === 0) {
+        grid.innerHTML = '<p class="text-xs theme-text-muted col-span-full">No students found for this selection.</p>';
+        return;
+      }
+
+      grid.innerHTML = students.map(st => {
+        const solvedSet = solvedMap[st.email] || new Set();
+        const solvedCount = relevantProblems.filter(p => solvedSet.has(p.id)).length;
+        const pct = totalProbCount > 0 ? Math.round((solvedCount / totalProbCount) * 100) : 0;
+        return `
+          <div class="theme-input border rounded-lg p-3 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs theme-text-primary">${st.student_id} ${st.name}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded border theme-border theme-text-muted">${st.group_name || 'Default'}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-emerald-500 font-semibold">${solvedCount} / ${totalProbCount} Solved</span>
+              <span class="theme-text-muted">${pct}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-500/20 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDashboardTable() {
+      const search = document.getElementById('filter-search').value.trim().toLowerCase();
+      const group = document.getElementById('filter-group').value;
+      const probId = document.getElementById('filter-problem').value;
+      const status = document.getElementById('filter-status').value;
+      const sortBy = document.getElementById('sort-by').value;
+
+      let rows = allSubmissions.filter(r => {
+        if (group && (r.allowed_users?.group_name || 'Default') !== group) return false;
+        if (probId && String(r.problem_id) !== probId) return false;
+        if (status && r.status !== status) return false;
+        if (search) {
+          const hay = `${r.allowed_users?.student_id || ''} ${r.allowed_users?.name || ''} ${r.user_email || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === 'time_desc') return new Date(b.created_at) - new Date(a.created_at);
+        if (sortBy === 'time_asc') return new Date(a.created_at) - new Date(b.created_at);
+        if (sortBy === 'exec_asc') return (a.exec_time_ms || 0) - (b.exec_time_ms || 0);
+        if (sortBy === 'exec_desc') return (b.exec_time_ms || 0) - (a.exec_time_ms || 0);
+        if (sortBy === 'student_asc') {
+          return (a.allowed_users?.student_id || '').localeCompare(b.allowed_users?.student_id || '');
+        }
+        return 0;
+      });
 
       const tbody = document.getElementById('dashboard-tbody');
-      tbody.innerHTML = (data || []).map(r => {
-        const badge = r.status === 'Accepted' ? 'text-emerald-500 font-bold' : 'text-rose-500';
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center theme-text-muted">No matching submissions found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const badge = getStatusClass(r.status);
         const timeStr = new Date(r.created_at).toLocaleString('en-GB', { hour12: false });
+        const limitMs = r.problems?.time_limit_ms || 2000;
+        const overLimit = (r.exec_time_ms || 0) > limitMs;
         return `
           <tr>
             <td class="p-2.5">${r.allowed_users?.student_id || ''}</td>
             <td class="p-2.5 font-medium">${r.allowed_users?.name || r.user_email}</td>
-            <td class="p-2.5">[${r.problems?.language?.toUpperCase()}] ${r.problems?.title}</td>
+            <td class="p-2.5 theme-text-muted">${r.allowed_users?.group_name || 'Default'}</td>
+            <td class="p-2.5">[${r.problems?.language?.toUpperCase() || ''}] ${r.problems?.title || ''}</td>
             <td class="p-2.5 ${badge}">${r.status}</td>
+            <td class="p-2.5 ${overLimit ? 'text-amber-500 font-semibold' : 'theme-text-muted'}">${r.exec_time_ms ?? 0} / ${limitMs} ms</td>
             <td class="p-2.5 theme-text-muted">${timeStr}</td>
-            <td class="p-2.5">
-              <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View Code</button>
+            <td class="p-2.5 flex items-center gap-3">
+              <button onclick='openCodeModal(${JSON.stringify(r)})' class="theme-accent hover:underline">View</button>
+              <button onclick="deleteSubmission(${r.id})" class="text-rose-500 hover:underline">Delete</button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
+    async function deleteSubmission(id) {
+      if (!confirm(`Delete submission #${id}? This action cannot be undone.`)) return;
+      const { error } = await sb.from('submissions').delete().eq('id', id);
+      if (error) return alert('Failed to delete submission: ' + error.message);
+      allSubmissions = allSubmissions.filter(s => s.id !== id);
+      renderDashboard();
+    }
+
+    // 11. Manage Classes & Users
+    async function loadClassManager() {
+      const { data, error } = await sb.from('allowed_users').select('*').order('group_name', { ascending: true }).order('student_id', { ascending: true });
+      if (error) return alert('Failed to load users: ' + error.message);
+      allUsers = data || [];
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = allUsers.map(u => `
+        <tr>
+          <td class="p-2.5 font-medium">${u.student_id || ''}</td>
+          <td class="p-2.5">${u.name || ''}</td>
+          <td class="p-2.5 theme-text-muted">${u.email}</td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded border theme-border theme-input text-[11px]">${u.group_name || 'Default'}</span>
+          </td>
+          <td class="p-2.5">${u.role === 'teacher' ? 'Instructor' : 'Student'}</td>
+          <td class="p-2.5 flex items-center gap-3">
+            <button onclick='fillUserForm(${JSON.stringify(u)})' class="theme-accent hover:underline">Edit</button>
+            ${u.email !== currentUser.email ? `<button onclick="deleteUser('${u.email}')" class="text-rose-500 hover:underline">Remove</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function fillUserForm(u) {
+      document.getElementById('usr-email').value = u.email;
+      document.getElementById('usr-id').value = u.student_id || '';
+      document.getElementById('usr-name').value = u.name || '';
+      document.getElementById('usr-group').value = u.group_name || 'Default';
+      document.getElementById('usr-role').value = u.role || 'student';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function upsertUser() {
+      const email = document.getElementById('usr-email').value.trim().toLowerCase();
+      const student_id = document.getElementById('usr-id').value.trim();
+      const name = document.getElementById('usr-name').value.trim();
+      const group_name = document.getElementById('usr-group').value.trim() || 'Default';
+      const role = document.getElementById('usr-role').value;
+
+      if (!email || !student_id || !name) {
+        return alert('Please fill in Email, Student ID, and Full Name.');
+      }
+
+      const { error } = await sb.from('allowed_users').upsert(
+        { email, student_id, name, group_name, role },
+        { onConflict: 'email' }
+      );
+      if (error) return alert('Failed to save user: ' + error.message);
+
+      document.getElementById('usr-email').value = '';
+      document.getElementById('usr-id').value = '';
+      document.getElementById('usr-name').value = '';
+      await loadClassManager();
+    }
+
+    async function deleteUser(email) {
+      if (!confirm(`Remove ${email} from the authorized whitelist?`)) return;
+      const { error } = await sb.from('allowed_users').delete().eq('email', email);
+      if (error) return alert('Failed to remove user: ' + error.message);
+      await loadClassManager();
+    }
+
+    // 12. Bottom Tabs & Modal
     function switchBottomTab(tab) {
       document.getElementById('panel-result').classList.toggle('hidden', tab !== 'result');
       document.getElementById('panel-history').classList.toggle('hidden', tab !== 'history');
