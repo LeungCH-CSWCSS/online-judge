@@ -81,6 +81,13 @@
           <button onclick="switchView('teacher-dashboard')" class="px-3 py-1.5 text-xs font-medium rounded bg-emerald-600 hover:bg-emerald-500 transition">
             Class Dashboard
           </button>
+          <select id="theme-select" onchange="changeTheme(this.value)"
+            class="bg-slate-900 border border-slate-600 text-slate-200 text-xs rounded px-2 py-1.5 focus:outline-none focus:border-sky-500">
+            <option value="slate">Theme: Slate</option>
+            <option value="midnight">Theme: Midnight</option>
+            <option value="ocean">Theme: Ocean</option>
+            <option value="light">Theme: Light</option>
+          </select>
         </div>
         <button onclick="logout()" class="text-xs font-medium text-slate-400 hover:text-rose-400 ml-2 transition">
           Sign Out
@@ -378,6 +385,25 @@
     function resetStarterCode() {
       if (currentProblem) document.getElementById('code-editor').value = currentProblem.starter_code || '';
     }
+
+    // Theme Switching (Background Colour)
+    const THEMES = {
+      slate:    '#0f172a', // Default Slate Dark
+      midnight: '#000000', // Pure Black
+      ocean:    '#0c192c', // Deep Ocean Blue
+      light:    '#f1f5f9'  // Soft Light Grey
+    };
+
+    function changeTheme(themeName) {
+      const bg = THEMES[themeName] || THEMES.slate;
+      document.body.style.backgroundColor = bg;
+      localStorage.setItem('oj_theme', themeName);
+      const sel = document.getElementById('theme-select');
+      if (sel) sel.value = themeName;
+    }
+
+// 在 window.onload 裡面第一行加上這句，自動載入上次選的背景顏色：
+// changeTheme(localStorage.getItem('oj_theme') || 'slate');
 
     // 4. Evaluation Engine (Python 3 & SQL-92)
     async function submitCode() {
