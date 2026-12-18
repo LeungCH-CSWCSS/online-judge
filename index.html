@@ -214,6 +214,31 @@
             <button onclick="loadProblems()" class="text-xs theme-accent hover:underline">Refresh List</button>
           </div>
         </div>
+        <div class="grid grid-cols-3 gap-2 mb-2">
+          <select id="stu-filter-lang" onchange="applyProblemFilter()"
+            class="theme-input border rounded px-2 py-1 text-[11px] focus:outline-none">
+            <option value="">All Lang</option>
+            <option value="python">Python</option>
+            <option value="sql">SQL</option>
+          </select>
+          <select id="stu-filter-diff" onchange="applyProblemFilter()"
+            class="theme-input border rounded px-2 py-1 text-[11px] focus:outline-none">
+            <option value="">All Levels</option>
+            <option value="1">Lv.1 Very Easy</option>
+            <option value="2">Lv.2 Easy</option>
+            <option value="3">Lv.3 Medium</option>
+            <option value="4">Lv.4 Hard</option>
+            <option value="5">Lv.5 Expert</option>
+          </select>
+          <select id="stu-sort-by" onchange="applyProblemFilter()"
+            class="theme-input border rounded px-2 py-1 text-[11px] focus:outline-none">
+            <option value="id_asc">Sort: ID</option>
+            <option value="diff_asc">Sort: Easy→Hard</option>
+            <option value="diff_desc">Sort: Hard→Easy</option>
+            <option value="title_asc">Sort: Title</option>
+          </select>
+        </div>
+
         <select id="problem-select" onchange="selectProblem()"
           class="w-full theme-input border rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none">
         </select>
@@ -221,6 +246,7 @@
         <div id="problem-detail" class="flex-1 overflow-y-auto space-y-4">
           <div class="flex items-center gap-2 flex-wrap">
             <span id="prob-lang-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-600"></span>
+            <span id="prob-diff-badge"></span>
             <span id="prob-tl-badge" class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-600"></span>
             <span id="prob-group-badge" class="hidden text-xs font-medium px-2 py-0.5 rounded border theme-border theme-text-muted"></span>
           </div>
@@ -310,7 +336,17 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-medium theme-text-muted mb-1">Difficulty (5 Levels)</label>
+            <select id="new-difficulty" class="w-full theme-input border rounded px-3 py-2 text-sm focus:outline-none">
+              <option value="1">Lv.1 - Very Easy</option>
+              <option value="2">Lv.2 - Easy</option>
+              <option value="3">Lv.3 - Medium</option>
+              <option value="4">Lv.4 - Hard</option>
+              <option value="5">Lv.5 - Expert</option>
+            </select>
+          </div>
           <div>
             <label class="block text-xs font-medium theme-text-muted mb-1">Time Limit (ms) — Anti-Brute-Force</label>
             <input id="new-time-limit" type="number" min="100" step="100" value="2000"
@@ -364,6 +400,39 @@
           <button onclick="loadProblems()" class="px-3 py-1 text-xs theme-input border rounded hover:opacity-80 transition">Refresh</button>
         </div>
 
+        <!-- Filter & Sort Bar for Existing Problems -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input id="prob-filter-search" oninput="renderManageProblemsTable()" type="text" placeholder="Search ID or Title..."
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none" />
+          <select id="prob-filter-lang" onchange="renderManageProblemsTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Languages</option>
+            <option value="python">Python 3</option>
+            <option value="sql">SQL-92</option>
+          </select>
+          <select id="prob-filter-diff" onchange="renderManageProblemsTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="">All Difficulties</option>
+            <option value="1">Lv.1 - Very Easy</option>
+            <option value="2">Lv.2 - Easy</option>
+            <option value="3">Lv.3 - Medium</option>
+            <option value="4">Lv.4 - Hard</option>
+            <option value="5">Lv.5 - Expert</option>
+          </select>
+          <input id="prob-filter-group" oninput="renderManageProblemsTable()" type="text" placeholder="Filter by Group (e.g. 2629ICT)"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none" />
+          <select id="prob-sort-by" onchange="renderManageProblemsTable()"
+            class="theme-input border rounded px-3 py-1.5 text-xs focus:outline-none">
+            <option value="id_asc">Sort: ID (Ascending)</option>
+            <option value="id_desc">Sort: ID (Descending)</option>
+            <option value="diff_asc">Sort: Difficulty (Easy → Hard)</option>
+            <option value="diff_desc">Sort: Difficulty (Hard → Easy)</option>
+            <option value="title_asc">Sort: Title (A–Z)</option>
+            <option value="lang_asc">Sort: Language</option>
+            <option value="tl_asc">Sort: Time Limit (Low → High)</option>
+          </select>
+        </div>
+
         <!-- Bulk Update Groups Toolbar -->
         <div id="bulk-prob-toolbar" class="hidden theme-input border rounded-lg p-3 space-y-2">
           <div class="flex items-center justify-between flex-wrap gap-2">
@@ -391,6 +460,7 @@
                 <th class="p-2.5">ID</th>
                 <th class="p-2.5">Title</th>
                 <th class="p-2.5">Language</th>
+                <th class="p-2.5">Difficulty</th>
                 <th class="p-2.5">Time Limit</th>
                 <th class="p-2.5">Groups</th>
                 <th class="p-2.5">Actions</th>
@@ -921,20 +991,39 @@
     }
 
     function applyProblemFilter() {
+      let list = [];
       if (userProfile && userProfile.role === 'teacher' && !isPreviewMode) {
-        visibleProblems = [...allProblems];
+        list = [...allProblems];
       } else {
         const targetGroup = isPreviewMode ? previewGroup : (userProfile?.group_name || 'Default');
-        visibleProblems = allProblems.filter(p => isProblemVisibleToGroup(p, targetGroup));
+        list = allProblems.filter(p => isProblemVisibleToGroup(p, targetGroup));
       }
+
+      const stuLang = document.getElementById('stu-filter-lang')?.value || '';
+      const stuDiff = document.getElementById('stu-filter-diff')?.value || '';
+      const stuSort = document.getElementById('stu-sort-by')?.value || 'id_asc';
+
+      if (stuLang) list = list.filter(p => p.language === stuLang);
+      if (stuDiff) list = list.filter(p => String(getProblemDifficulty(p)) === stuDiff);
+
+      list.sort((a, b) => {
+        if (stuSort === 'diff_asc') return getProblemDifficulty(a) - getProblemDifficulty(b) || a.id - b.id;
+        if (stuSort === 'diff_desc') return getProblemDifficulty(b) - getProblemDifficulty(a) || a.id - b.id;
+        if (stuSort === 'title_asc') return (a.title || '').localeCompare(b.title || '');
+        return a.id - b.id;
+      });
+
+      visibleProblems = list;
 
       const sel = document.getElementById('problem-select');
       if (visibleProblems.length === 0) {
-        sel.innerHTML = '<option value="">No problems assigned to this group</option>';
+        sel.innerHTML = '<option value="">No matching problems</option>';
         currentProblem = null;
         document.getElementById('prob-title').textContent = 'No Problems Available';
-        document.getElementById('prob-desc').textContent = 'No problems have been assigned to this class/group yet.';
+        document.getElementById('prob-desc').textContent = 'No problems match the current filter or group assignment.';
         document.getElementById('prob-lang-badge').textContent = '';
+        const dbadge = document.getElementById('prob-diff-badge');
+        if (dbadge) dbadge.innerHTML = '';
         document.getElementById('prob-tl-badge').textContent = '';
         document.getElementById('prob-group-badge').classList.add('hidden');
         document.getElementById('prob-schema-box').classList.add('hidden');
@@ -943,7 +1032,7 @@
 
       const prevId = currentProblem?.id;
       sel.innerHTML = visibleProblems.map((p, idx) =>
-        `<option value="${idx}">#${p.id} [${escapeText(p.language.toUpperCase())}] ${escapeText(p.title)}</option>`
+        `<option value="${idx}">#${p.id} [${escapeText(p.language.toUpperCase())}] [Lv.${getProblemDifficulty(p)}] ${escapeText(p.title)}</option>`
       ).join('');
       const matchIdx = visibleProblems.findIndex(p => p.id === prevId);
       if (matchIdx >= 0) sel.value = String(matchIdx);
@@ -956,6 +1045,8 @@
       currentProblem = visibleProblems[idx];
       document.getElementById('prob-title').textContent = currentProblem.title;
       document.getElementById('prob-lang-badge').textContent = currentProblem.language === 'python' ? 'Python 3' : 'SQL-92';
+      const diffBadge = document.getElementById('prob-diff-badge');
+      if (diffBadge) diffBadge.innerHTML = renderDifficultyBadge(getProblemDifficulty(currentProblem));
       document.getElementById('prob-tl-badge').textContent = `Time Limit: ${currentProblem.time_limit_ms || 2000} ms`;
 
       const grpBadge = document.getElementById('prob-group-badge');
@@ -1009,6 +1100,26 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    const DIFFICULTY_META = {
+      1: { label: 'Lv.1 Very Easy', short: 'Lv.1', cls: 'bg-emerald-500/20 text-emerald-500 border-emerald-500/30' },
+      2: { label: 'Lv.2 Easy',      short: 'Lv.2', cls: 'bg-sky-500/20 text-sky-500 border-sky-500/30' },
+      3: { label: 'Lv.3 Medium',    short: 'Lv.3', cls: 'bg-amber-500/20 text-amber-500 border-amber-500/30' },
+      4: { label: 'Lv.4 Hard',      short: 'Lv.4', cls: 'bg-orange-500/20 text-orange-500 border-orange-500/30' },
+      5: { label: 'Lv.5 Expert',    short: 'Lv.5', cls: 'bg-rose-500/20 text-rose-500 border-rose-500/30' }
+    };
+
+    function getProblemDifficulty(prob) {
+      const d = parseInt(prob?.difficulty, 10);
+      return (d >= 1 && d <= 5) ? d : 1;
+    }
+
+    function renderDifficultyBadge(diff, compact = false) {
+      const d = (diff >= 1 && diff <= 5) ? Number(diff) : 1;
+      const meta = DIFFICULTY_META[d];
+      const text = compact ? meta.short : meta.label;
+      return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap ${meta.cls}">${escapeText(text)}</span>`;
     }
 
     function jsArg(val) {
@@ -1107,6 +1218,7 @@
       document.getElementById('new-title').value = p.title || '';
       document.getElementById('new-lang').value = p.language || 'python';
       toggleTeacherFormFields();
+      document.getElementById('new-difficulty').value = String(getProblemDifficulty(p));
       document.getElementById('new-time-limit').value = p.time_limit_ms || 2000;
       document.getElementById('new-assigned-groups').value = p.assigned_groups || 'ALL';
       document.getElementById('new-desc').value = p.description || '';
@@ -1130,6 +1242,7 @@
       document.getElementById('new-title').value = '';
       document.getElementById('new-lang').value = 'python';
       toggleTeacherFormFields();
+      document.getElementById('new-difficulty').value = '1';
       document.getElementById('new-time-limit').value = '2000';
       document.getElementById('new-assigned-groups').value = 'ALL';
       document.getElementById('new-desc').value = '';
@@ -1184,6 +1297,7 @@
         language: lang,
         description: document.getElementById('new-desc').value,
         starter_code: document.getElementById('new-starter').value,
+        difficulty: parseInt(document.getElementById('new-difficulty').value, 10) || 1,
         time_limit_ms: parseInt(document.getElementById('new-time-limit').value, 10) || 2000,
         assigned_groups: document.getElementById('new-assigned-groups').value.trim() || 'ALL',
         test_cases: parsedCases,
@@ -1213,12 +1327,50 @@
       await loadProblems();
     }
 
+    function getFilteredManageProblems() {
+      const search = (document.getElementById('prob-filter-search')?.value || '').trim().toLowerCase();
+      const lang = document.getElementById('prob-filter-lang')?.value || '';
+      const diff = document.getElementById('prob-filter-diff')?.value || '';
+      const group = (document.getElementById('prob-filter-group')?.value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('prob-sort-by')?.value || 'id_asc';
+
+      let rows = allProblems.filter(p => {
+        if (lang && p.language !== lang) return false;
+        if (diff && String(getProblemDifficulty(p)) !== diff) return false;
+        if (group && !(p.assigned_groups || 'ALL').toLowerCase().includes(group)) return false;
+        if (search) {
+          const hay = `#${p.id} ${p.title || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        if (sortBy === 'id_desc') return b.id - a.id;
+        if (sortBy === 'diff_asc') return getProblemDifficulty(a) - getProblemDifficulty(b) || a.id - b.id;
+        if (sortBy === 'diff_desc') return getProblemDifficulty(b) - getProblemDifficulty(a) || a.id - b.id;
+        if (sortBy === 'title_asc') return (a.title || '').localeCompare(b.title || '');
+        if (sortBy === 'lang_asc') return (a.language || '').localeCompare(b.language || '') || a.id - b.id;
+        if (sortBy === 'tl_asc') return (Number(a.time_limit_ms) || 2000) - (Number(b.time_limit_ms) || 2000);
+        return a.id - b.id;
+      });
+      return rows;
+    }
+
     function renderManageProblemsTable() {
       const tbody = document.getElementById('manage-problems-tbody');
       const selectAllBox = document.getElementById('select-all-probs');
       if (!tbody) return;
 
-      tbody.innerHTML = allProblems.map(p => {
+      const rows = getFilteredManageProblems();
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center theme-text-muted">No matching problems found.</td></tr>';
+        if (selectAllBox) selectAllBox.checked = false;
+        updateBulkProbToolbar();
+        return;
+      }
+
+      tbody.innerHTML = rows.map(p => {
         const checked = selectedProbIds.has(p.id) ? 'checked' : '';
         return `
           <tr>
@@ -1228,6 +1380,7 @@
             <td class="p-2.5 font-medium">#${p.id}</td>
             <td class="p-2.5 font-medium">${escapeText(p.title)}</td>
             <td class="p-2.5 uppercase theme-text-muted">${escapeText(p.language)}</td>
+            <td class="p-2.5">${renderDifficultyBadge(getProblemDifficulty(p))}</td>
             <td class="p-2.5 theme-text-muted">${Number(p.time_limit_ms) || 2000} ms</td>
             <td class="p-2.5 theme-text-muted">${escapeText(p.assigned_groups || 'ALL')}</td>
             <td class="p-2.5 flex items-center gap-3">
@@ -1239,7 +1392,7 @@
       }).join('');
 
       if (selectAllBox) {
-        selectAllBox.checked = allProblems.length > 0 && allProblems.every(p => selectedProbIds.has(p.id));
+        selectAllBox.checked = rows.length > 0 && rows.every(p => selectedProbIds.has(p.id));
       }
       updateBulkProbToolbar();
     }
