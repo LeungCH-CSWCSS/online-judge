@@ -1423,15 +1423,17 @@
     function toggleProbSelection(id, isChecked) {
       if (isChecked) selectedProbIds.add(id);
       else selectedProbIds.delete(id);
+      const rows = getFilteredManageProblems();
       const selectAllBox = document.getElementById('select-all-probs');
       if (selectAllBox) {
-        selectAllBox.checked = allProblems.length > 0 && allProblems.every(p => selectedProbIds.has(p.id));
+        selectAllBox.checked = rows.length > 0 && rows.every(p => selectedProbIds.has(p.id));
       }
       updateBulkProbToolbar();
     }
 
     function toggleSelectAllProbs(isChecked) {
-      allProblems.forEach(p => {
+      const rows = getFilteredManageProblems();
+      rows.forEach(p => {
         if (isChecked) selectedProbIds.add(p.id);
         else selectedProbIds.delete(p.id);
       });
