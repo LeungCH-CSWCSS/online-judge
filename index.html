@@ -791,6 +791,7 @@
     let selectedSubIds = new Set();
     let selectedUserEmails = new Set();
     let selectedProbIds = new Set();
+    let mySolvedProblemIds = new Set();
     let pyodide = null;
     let SQL = null;
     let modalCodeCache = '';
@@ -978,6 +979,16 @@
     }
 
     // 6. Problem Bank Management (Create / Edit / Delete)
+    async function loadMySolvedIds() {
+      if (!currentUser) return;
+      const { data } = await sb
+        .from('submissions')
+        .select('problem_id')
+        .eq('user_email', currentUser.email)
+        .eq('status', 'Accepted');
+      mySolvedProblemIds = new Set((data || []).map(r => r.problem_id));
+    }
+
     async function loadProblems() {
       let data = [];
       if (userProfile && userProfile.role === 'teacher') {
@@ -988,6 +999,7 @@
         data = res.data || [];
       }
       allProblems = data;
+      await loadMySolvedIds();
       applyProblemFilter();
       renderManageProblemsTable();
     }
@@ -1054,9 +1066,10 @@
       }
 
       const prevId = currentProblem?.id;
-      sel.innerHTML = visibleProblems.map((p, idx) =>
-        `<option value="${idx}">#${p.id} [${escapeText(p.language.toUpperCase())}] [Lv.${getProblemDifficulty(p)}] ${escapeText(p.title)}</option>`
-      ).join('');
+      sel.innerHTML = visibleProblems.map((p, idx) => {
+        const solvedMark = mySolvedProblemIds.has(p.id) ? '✅ ' : '';
+        return `<option value="${idx}">${solvedMark}#${p.id} [${escapeText(p.language.toUpperCase())}] [Lv.${getProblemDifficulty(p)}] ${escapeText(p.title)}</option>`;
+      }).join('');
       const matchIdx = visibleProblems.findIndex(p => p.id === prevId);
       if (matchIdx >= 0) sel.value = String(matchIdx);
       selectProblem();
@@ -1582,6 +1595,10 @@
         <div class="text-xs theme-text-muted mb-2">Execution Time: ${execTime} ms / Limit: ${timeLimit} ms (Saved to cloud history)</div>
         <pre class="theme-code border p-3 rounded text-xs whitespace-pre-wrap">${escapeText(detail)}</pre>
       `;
+      if (status === 'Accepted' && !mySolvedProblemIds.has(currentProblem.id)) {
+        mySolvedProblemIds.add(currentProblem.id);
+        applyProblemFilter();
+      }
 
       await loadMyHistory();
       btn.disabled = false;
