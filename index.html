@@ -174,7 +174,11 @@
         </span>
       </div>
       <div class="flex items-center gap-3 flex-wrap">
-        <span id="user-badge" class="text-sm theme-text-secondary"></span>
+      <span id="user-badge" class="text-sm theme-text-secondary"></span>
+        <!-- 新增：學生個人進度總覽按鈕 -->
+        <button id="btn-my-progress" onclick="openMyProgressModal()" class="px-3 py-1.5 text-xs font-medium rounded border border-emerald-500/50 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition">
+          My Progress
+        </button>
         <!-- Instructor Navigation -->
         <div id="teacher-nav" class="hidden flex items-center gap-2 flex-wrap">
           <button onclick="enterStudentPreview()" class="px-3 py-1.5 text-xs font-medium rounded border border-amber-500/50 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 transition">
@@ -692,7 +696,26 @@
     </section>
   </div>
 
+<!-- ================= Student Self Progress Modal ================= -->
+  <div id="my-progress-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="theme-surface border rounded-xl max-w-4xl w-full max-h-[88vh] flex flex-col p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-start gap-4">
+        <div>
+          <h3 id="mp-modal-title" class="text-lg font-bold theme-accent">My Progress Overview</h3>
+          <p id="mp-modal-sub" class="text-xs theme-text-muted mt-0.5"></p>
+        </div>
+        <button onclick="closeMyProgressModal()" class="theme-text-muted hover:opacity-80 text-sm font-semibold">Close</button>
+      </div>
 
+      <div id="mp-modal-body" class="overflow-y-auto space-y-5 pr-1">
+        <p class="text-xs theme-text-muted">Loading your progress...</p>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="closeMyProgressModal()" class="theme-input border text-xs font-medium px-4 py-2 rounded transition">Close</button>
+      </div>
+    </div>
+  </div>
   <!-- Student Detail Modal -->
   <div id="student-detail-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
     <div class="theme-surface border rounded-xl max-w-4xl w-full max-h-[85vh] flex flex-col p-6 space-y-4">
@@ -2358,6 +2381,198 @@ __out.getvalue()
       document.getElementById('code-editor').value = modalCodeCache;
       closeModal();
       switchView('solve');
+    }
+    // 13. Student Self Progress Overview
+    async function openMyProgressModal() {
+      if (!currentUser || !userProfile) return;
+      const modal = document.getElementById('my-progress-modal');
+      const body = document.getElementById('mp-modal-body');
+      const titleEl = document.getElementById('mp-modal-title');
+      const subEl = document.getElementById('mp-modal-sub');
+
+      modal.classList.remove('hidden');
+      body.innerHTML = '<p class="text-xs theme-text-muted py-4">Loading your progress...</p>';
+
+      const targetGroup = isPreviewMode ? previewGroup : (userProfile.group_name || 'Default');
+      titleEl.textContent = `${userProfile.student_id || ''} ${userProfile.name || ''} — My Progress`;
+      subEl.textContent = isPreviewMode
+        ? `Previewing Group: ${targetGroup === 'ALL' ? 'All Problems' : targetGroup}`
+        : `Classes: ${getUserGroups(userProfile).join(', ')}`;
+
+      // 1. 從 Supabase 讀取當前使用者的所有提交紀錄
+      const { data: subs, error } = await sb
+        .from('submissions')
+        .select('problem_id, status, exec_time_ms, created_at')
+        .eq('user_email', currentUser.email)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        body.innerHTML = `<p class="text-xs text-rose-500 py-4">Failed to load progress: ${escapeText(error.message)}</p>`;
+        return;
+      }
+
+      // 2. 取得分配給該學生（或目前預覽班級）的題目
+      const assigned = (userProfile.role === 'teacher' && !isPreviewMode)
+        ? [...allProblems]
+        : allProblems.filter(p => isProblemVisibleToGroup(p, targetGroup));
+
+      // 3. 彙整每題的答題狀態、嘗試次數、最佳執行時間
+      const statsMap = {};
+      (subs || []).forEach(s => {
+        if (!statsMap[s.problem_id]) {
+          statsMap[s.problem_id] = { solved: false, attempts: 0, bestMs: null, lastStatus: s.status };
+        }
+        const st = statsMap[s.problem_id];
+        st.attempts += 1;
+        if (s.status === 'Accepted') {
+          st.solved = true;
+          if (s.exec_time_ms != null && (st.bestMs === null || s.exec_time_ms < st.bestMs)) {
+            st.bestMs = s.exec_time_ms;
+          }
+        }
+      });
+
+      // 4. 計算總體、語言、難度統計
+      const total = assigned.length;
+      const solvedCount = assigned.filter(p => statsMap[p.id]?.solved).length;
+      const pct = total > 0 ? Math.round((solvedCount / total) * 100) : 0;
+
+      const byLang = { python: { solved: 0, total: 0 }, sql: { solved: 0, total: 0 } };
+      const byDiff = { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [0, 0], 5: [0, 0] };
+
+      assigned.forEach(p => {
+        const isSolved = !!statsMap[p.id]?.solved;
+        const lang = (p.language || '').toLowerCase();
+        if (byLang[lang]) {
+          byLang[lang].total += 1;
+          if (isSolved) byLang[lang].solved += 1;
+        }
+        const d = getProblemDifficulty(p);
+        if (byDiff[d]) {
+          byDiff[d][1] += 1;
+          if (isSolved) byDiff[d][0] += 1;
+        }
+      });
+
+      // 5. 產生題目清單表格
+      const sortedProbs = [...assigned].sort((a, b) => a.id - b.id);
+      const rowsHtml = sortedProbs.length
+        ? sortedProbs.map(p => {
+            const st = statsMap[p.id];
+            let statusBadge = '<span class="text-[11px] px-2 py-0.5 rounded bg-slate-500/20 theme-text-muted">Not Started</span>';
+            if (st?.solved) {
+              statusBadge = '<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-500 font-semibold">Accepted</span>';
+            } else if (st?.attempts > 0) {
+              statusBadge = `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-500 font-medium">${escapeText(st.lastStatus || 'Attempted')}</span>`;
+            }
+
+            return `
+              <tr>
+                <td class="p-2.5 font-medium theme-text-muted">#${p.id}</td>
+                <td class="p-2.5 font-medium theme-text-primary">${escapeText(p.title)}</td>
+                <td class="p-2.5 uppercase text-[11px] theme-text-muted">${escapeText(p.language)}</td>
+                <td class="p-2.5">${renderDifficultyBadge(getProblemDifficulty(p), true)}</td>
+                <td class="p-2.5">${statusBadge}</td>
+                <td class="p-2.5 theme-text-muted">${st ? st.attempts : 0}</td>
+                <td class="p-2.5 theme-text-muted">${st?.bestMs != null ? st.bestMs + ' ms' : '-'}</td>
+                <td class="p-2.5 text-right">
+                  <button onclick="jumpToProblemFromProgress(${p.id})" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-medium transition">
+                    ${st?.solved ? 'Review' : 'Solve'}
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : '<tr><td colspan="8" class="p-4 text-center theme-text-muted">No problems assigned yet.</td></tr>';
+
+      body.innerHTML = `
+        <!-- Overall Progress -->
+        <div class="theme-input border rounded-lg p-4 space-y-2">
+          <div class="flex items-end justify-between">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wide theme-text-muted">Overall Completion</div>
+              <div class="text-2xl font-bold theme-text-primary">${solvedCount} / ${total} <span class="text-xs font-normal theme-text-muted">solved</span></div>
+            </div>
+            <div class="text-xl font-bold text-emerald-500">${pct}%</div>
+          </div>
+          <div class="w-full h-2.5 bg-slate-500/20 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-500 transition-all" style="width: ${pct}%"></div>
+          </div>
+        </div>
+
+        <!-- Language & Difficulty Breakdown -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="theme-input border rounded-lg p-4 space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wide theme-text-muted">By Language</div>
+            <div class="flex justify-between text-xs">
+              <span>Python 3</span>
+              <span class="font-semibold theme-text-primary">${byLang.python.solved} / ${byLang.python.total}</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span>SQL-92</span>
+              <span class="font-semibold theme-text-primary">${byLang.sql.solved} / ${byLang.sql.total}</span>
+            </div>
+          </div>
+          <div class="theme-input border rounded-lg p-4">
+            <div class="text-[11px] font-semibold uppercase tracking-wide theme-text-muted mb-2">By Difficulty</div>
+            <div class="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+              ${[1, 2, 3, 4, 5].map(d => `
+                <div class="theme-surface border rounded p-1.5">
+                  <div class="theme-text-muted">Lv.${d}</div>
+                  <div class="font-bold theme-text-primary">${byDiff[d][0]}/${byDiff[d][1]}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Problem Checklist Table -->
+        <div class="overflow-x-auto border theme-border rounded-lg">
+          <table class="w-full text-left text-xs">
+            <thead class="theme-text-muted border-b theme-border theme-input">
+              <tr>
+                <th class="p-2.5">ID</th>
+                <th class="p-2.5">Problem</th>
+                <th class="p-2.5">Lang</th>
+                <th class="p-2.5">Level</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5">Tries</th>
+                <th class="p-2.5">Best</th>
+                <th class="p-2.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y theme-divide">${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function closeMyProgressModal() {
+      document.getElementById('my-progress-modal').classList.add('hidden');
+    }
+
+    function jumpToProblemFromProgress(problemId) {
+      closeMyProgressModal();
+      switchView('solve');
+
+      // 如果學生目前的篩選器把該題濾掉了，先重置篩選器
+      let idx = visibleProblems.findIndex(p => p.id === problemId);
+      if (idx === -1) {
+        const l = document.getElementById('stu-filter-lang');
+        const d = document.getElementById('stu-filter-diff');
+        if (l) l.value = '';
+        if (d) d.value = '';
+        applyProblemFilter();
+        idx = visibleProblems.findIndex(p => p.id === problemId);
+      }
+
+      if (idx >= 0) {
+        const sel = document.getElementById('problem-select');
+        if (sel) {
+          sel.value = String(idx);
+          selectProblem();
+        }
+      }
     }
   </script>
 </body>
